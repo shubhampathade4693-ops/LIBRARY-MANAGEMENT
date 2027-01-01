@@ -59,7 +59,7 @@ async function sendOtpViaBrevo(toEmail, otp, subjectSuffix = "Login OTP") {
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
-        "accept": "application/json",
+        accept: "application/json",
         "api-key": apiKey,
         "content-type": "application/json"
       },
@@ -95,6 +95,7 @@ function requireAuth(req, res, next) {
   }
 
   req.user = session;
+  req.authToken = token;
   next();
 }
 
@@ -176,6 +177,22 @@ app.post("/verify-otp", (req, res) => {
     email,
     role
   });
+});
+
+// Verify the active session token and return the server-derived role
+app.get("/api/me", requireAuth, (req, res) => {
+  return res.json({
+    email: req.user.email,
+    role: req.user.role
+  });
+});
+
+// Revoke the active session token on logout
+app.post("/api/logout", requireAuth, (req, res) => {
+  if (req.authToken) {
+    sessions.delete(req.authToken);
+  }
+  return res.json({ message: "Logged out successfully." });
 });
 
 // Both Admin and Student can view books and available copies
