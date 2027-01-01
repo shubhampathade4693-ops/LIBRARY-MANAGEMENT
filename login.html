@@ -145,7 +145,8 @@ const otpInput = document.getElementById("otpInput");
 const resendOtpBtn = document.getElementById("resendOtpBtn");
 const emailInput = document.getElementById("email");
 const toggle = document.getElementById("toggle");
-const API = "http://localhost:5000";
+
+const API = window.location.origin;
 
 let otpVerified = false;
 let verifiedEmail = "";
