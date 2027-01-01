@@ -1,17 +1,8 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
-const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const path = require("path");
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
-});
 
 const app = express();
 
@@ -27,6 +18,47 @@ app.get("/", (req, res) => {
 const otpStore = new Map();
 const OTP_TTL_MS = 5 * 60 * 1000;
 
+async function sendOtpViaBrevo(toEmail, otp) {
+  const apiKey = (process.env.BREVO_API_KEY || "").trim();
+  const senderEmail = (process.env.MAIL_FROM || "").trim();
+  const senderName = (process.env.MAIL_FROM_NAME || "Library Management System").trim();
+
+  if (!apiKey || !senderEmail) {
+    throw new Error("BREVO_API_KEY किंवा MAIL_FROM सेट केलेला नाही.");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "accept": "application/json",
+        "api-key": apiKey,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        sender: {
+          name: senderName,
+          email: senderEmail
+        },
+        to: [{ email: toEmail }],
+        subject: "Library Management System - Login OTP",
+        textContent: `तुमचा 6-अंकी OTP: ${otp} (हा OTP 5 मिनिटांसाठी वैध आहे.)`
+      }),
+      signal: controller.signal
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Brevo API ${response.status}: ${JSON.stringify(data)}`);
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 app.post("/send-otp", async (req, res) => {
   const email = (req.body?.email || "").trim().toLowerCase();
   if (!email) {
@@ -40,13 +72,7 @@ app.post("/send-otp", async (req, res) => {
   });
 
   try {
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: email,
-      subject: "Library Management System - Login OTP",
-      text: `तुमचा 6-अंकी OTP: ${otp} (हा OTP 5 मिनिटांसाठी वैध आहे.)`
-    });
-
+    await sendOtpViaBrevo(email, otp);
     return res.json({ message: "OTP ईमेलवर पाठवला आहे." });
   } catch (err) {
     console.error("Send OTP error:", err);
