@@ -8,14 +8,14 @@
   "theme_color": "#1b3b5a",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/library.ico",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/x-icon"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/library.ico",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/x-icon"
     }
   ]
 }
