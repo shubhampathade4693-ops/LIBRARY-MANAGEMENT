@@ -1,10 +1,9 @@
-const CACHE_NAME = "library-pwa-v1";
+const CACHE_NAME = "library-pwa-v2";
 const ASSETS = [
   "/login.html",
   "/index.html",
   "/manifest.json",
-  "/icon-192.png",
-  "/icon-512.png"
+  "/library.ico"
 ];
 
 self.addEventListener("install", (event) => {
