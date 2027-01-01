@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Library Management System</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#f3f5f8;color:#1c2430;visibility:hidden}
+header{background:#1f3a5f;color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.35rem}
+main{max-width:960px;margin:auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat,section{background:#fff;border:1px solid #dde3ec;border-radius:10px;padding:14px}
+.stat b{display:block;font-size:1.6rem}
+nav{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;background:#1f3a5f;color:#fff;cursor:pointer}
+nav button{background:#dde5f0;color:#1f3a5f}
+nav button[aria-selected=true]{background:#1f3a5f;color:#fff}
+button.small{padding:5px 10px;font-size:.85rem}
+button.del{background:#b23a3a}
+h2{font-size:1.05rem;margin:14px 0 8px}
+.roles{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input,select{font:inherit;padding:9px;border:1px solid #c5cfdd;border-radius:8px;flex:1;min-width:150px;background:#fff;color:inherit}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebf2;vertical-align:middle}
+.late{color:#b23a3a;font-weight:600}
+#msg{min-height:1.4em;color:#b23a3a;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+  <h1>📚 Library Management System</h1>
+  <button id="logoutBtn" type="button">Logout</button>
+</header>
+<main>
+  <div class="roles">
+    <button id="rAdmin">Librarian / Admin</button>
+    <button id="rStudent">Student / Member</button>
+  </div>
+  <p id="msg" role="status"></p>
+
+  <div id="admin">
+  <div class="stats">
+    <div class="stat">Total copies<b id="sTotal">0</b></div>
+    <div class="stat">Available<b id="sAvail">0</b></div>
+    <div class="stat">Issued<b id="sIssued">0</b></div>
+    <div class="stat">Members<b id="sMembers">0</b></div>
+    <div class="stat">Overdue<b id="sLate">0</b></div>
+  </div>
+  <nav>
+    <button data-tab="books" aria-selected="true">Books</button>
+    <button data-tab="members" aria-selected="false">Members</button>
+    <button data-tab="issue" aria-selected="false">Issue / Return</button>
+    <button data-tab="history" aria-selected="false">Transactions</button>
+  </nav>
+
+  <section id="books">
+    <form id="bookForm">
+      <input name="title" placeholder="Book title" required>
+      <input name="author" placeholder="Author" required>
+      <input name="category" placeholder="Category" required>
+      <input name="qty" type="number" min="1" value="1" aria-label="Quantity" required>
+      <button>Add book</button>
+    </form>
+    <div class="wrap"><table><thead><tr><th>Book ID</th><th>Title</th><th>Author</th><th>Category</th><th>Quantity</th><th>Status</th><th></th></tr></thead><tbody id="bookRows"></tbody></table></div>
+    <p><button id="sample" class="small">Load sample data</button></p>
+  </section>
+
+  <section id="members" hidden>
+    <form id="memberForm">
+      <input name="name" placeholder="Name" required>
+      <input name="email" type="email" placeholder="Email" required>
+      <input name="phone" type="tel" placeholder="Phone" required>
+      <select name="role" aria-label="Role"><option>Student</option><option>Teacher</option></select>
+      <button>Register member</button>
+    </form>
+    <div class="wrap"><table><thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th></th></tr></thead><tbody id="memberRows"></tbody></table></div>
+  </section>
+
+  <section id="issue" hidden>
+    <form id="issueForm">
+      <select name="book" id="bookSel" required aria-label="Book"></select>
+      <select name="member" id="memberSel" required aria-label="Member"></select>
+      <button>Issue for 14 days</button>
+    </form>
+    <div class="wrap"><table><thead><tr><th>Issue ID</th><th>Book</th><th>Member</th><th>Issue date</th><th>Due date</th><th>Fine (₹5/day)</th><th></th></tr></thead><tbody id="loanRows"></tbody></table></div>
+  </section>
+
+  <section id="history" hidden>
+    <div class="wrap"><table><thead><tr><th>Issue ID</th><th>Book</th><th>Member</th><th>Issue date</th><th>Due date</th><th>Return date</th><th>Fine</th></tr></thead><tbody id="txRows"></tbody></table></div>
+  </section>
+  </div>
+
+  <section id="student" hidden>
+    <h2>Search books</h2>
+    <form onsubmit="return false"><input id="search" placeholder="Search by title, author or category"></form>
+    <div class="wrap"><table><thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Available</th></tr></thead><tbody id="findRows"></tbody></table></div>
+    <h2>My issued books</h2>
+    <form onsubmit="return false"><select id="meSel" aria-label="Your name"></select></form>
+    <div class="wrap"><table><thead><tr><th>Book</th><th>Issue date</th><th>Due date</th><th>Fine</th></tr></thead><tbody id="myRows"></tbody></table></div>
+  </section>
+</main>
+<script>
+const KEY='library-data-v2',FINE_PER_DAY=5,DAY=864e5;
+let data={books:[],members:[],tx:[],n:{B:0,U:0,I:0}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.tx)data=s}catch(e){}
+const $=id=>document.getElementById(id);
+const nextId=p=>p+(++data.n[p]);
+const open_=()=>data.tx.filter(t=>!t.returned);
+const out=id=>open_().filter(t=>t.book===id).length;
+const day=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const fineFor=t=>Math.max(0,Math.round((day(t.returned||Date.now())-day(t.due))/DAY))*FINE_PER_DAY;
+const fmt=t=>new Date(t).toLocaleDateString('en-IN');
+const say=t=>$('msg').textContent=t;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){say('Data could not be saved in this browser.')}render()}
+function row(cells,btn){
+  const tr=document.createElement('tr');
+  cells.forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.appendChild(td)});
+  if(btn){const td=document.createElement('td'),b=document.createElement('button');
+    b.textContent=btn.text;b.className='small '+(btn.cls||'');b.onclick=btn.fn;td.appendChild(b);tr.appendChild(td)}
+  return tr;
+}
+function fill(sel,label,items){
+  const keep=sel.value;sel.replaceChildren(new Option(label,''));
+  items.forEach(i=>sel.add(new Option(i[1],i[0])));
+  if(items.some(i=>i[0]===keep))sel.value=keep;
+}
+const put=(id,rows)=>$(id).replaceChildren(...rows);
+function render(){
+  put('bookRows',data.books.map(b=>{const a=b.qty-out(b.id);
+    return row([b.id,b.title,b.author,b.category,a+' / '+b.qty,a?'Available':'Issued'],{text:'Remove',cls:'del',fn:()=>{
+      if(out(b.id))return say('This book is issued. Return it before removing.');
+      data.books=data.books.filter(x=>x!==b);say('');save()}})}));
+  put('memberRows',data.members.map(m=>row([m.id,m.name,m.email,m.phone,m.role],{text:'Remove',cls:'del',fn:()=>{
+      if(open_().some(t=>t.member===m.id))return say('This member has a book. Return it before removing.');
+      data.members=data.members.filter(x=>x!==m);say('');save()}})));
+  put('loanRows',open_().map(t=>{
+    const tr=row([t.id,t.title,t.name,fmt(t.issued),fmt(t.due),'₹'+fineFor(t)],{text:'Return',fn:()=>{
+      t.returned=Date.now();t.fine=fineFor(t);say(t.fine?'Collect late fine: ₹'+t.fine:'Book returned.');save()}});
+    if(fineFor(t))tr.children[4].className='late';return tr}));
+  put('txRows',data.tx.map(t=>row([t.id,t.title,t.name,fmt(t.issued),fmt(t.due),t.returned?fmt(t.returned):'Not returned','₹'+(t.returned?t.fine:fineFor(t))])));
+  const q=$('search').value.trim().toLowerCase();
+  put('findRows',data.books.filter(b=>(b.title+' '+b.author+' '+b.category).toLowerCase().includes(q))
+    .map(b=>row([b.title,b.author,b.category,b.qty-out(b.id)])));
+  fill($('bookSel'),'Select book',data.books.filter(b=>b.qty>out(b.id)).map(b=>[b.id,b.id+' - '+b.title]));
+  fill($('memberSel'),'Select member',data.members.map(m=>[m.id,m.id+' - '+m.name]));
+  fill($('meSel'),'Select your name',data.members.map(m=>[m.id,m.id+' - '+m.name]));
+  put('myRows',open_().filter(t=>t.member===$('meSel').value).map(t=>row([t.title,fmt(t.issued),fmt(t.due),'₹'+fineFor(t)])));
+  const total=data.books.reduce((n,b)=>n+b.qty,0);
+  $('sTotal').textContent=total;$('sIssued').textContent=open_().length;$('sAvail').textContent=total-open_().length;
+  $('sMembers').textContent=data.members.length;$('sLate').textContent=open_().filter(t=>fineFor(t)).length;
+  $('sample').hidden=data.books.length+data.members.length>0;
+}
+function onAdd(id,fn){$(id).onsubmit=e=>{e.preventDefault();say('');fn(Object.fromEntries(new FormData(e.target)));e.target.reset();save()}}
+const addBook=(title,author,category,qty)=>data.books.push({id:nextId('B'),title,author,category,qty});
+const addMember=(name,email,phone,role)=>data.members.push({id:nextId('U'),name,email,phone,role});
+onAdd('bookForm',f=>addBook(f.title.trim(),f.author.trim(),f.category.trim(),Math.max(1,parseInt(f.qty,10)||1)));
+onAdd('memberForm',f=>addMember(f.name.trim(),f.email.trim(),f.phone.trim(),f.role));
+onAdd('issueForm',f=>{
+  const b=data.books.find(x=>x.id===f.book),m=data.members.find(x=>x.id===f.member);
+  if(!b||!m||b.qty<=out(b.id))return say('This book is not available.');
+  data.tx.push({id:nextId('I'),book:b.id,member:m.id,title:b.title,name:m.name,issued:Date.now(),due:Date.now()+14*DAY,returned:null,fine:0});
+});
+$('sample').onclick=()=>{
+  addBook('Let Us C','Yashavant Kanetkar','Programming',3);
+  addBook('Database System Concepts','Silberschatz','Database',2);
+  addBook('Shyamchi Aai','Sane Guruji','Marathi',4);
+  addMember('Sample Student','student@example.com','0000000000','Student');
+  say('Sample data added.');save();
+};
+$('search').oninput=render;$('meSel').onchange=render;
+function role(admin){
+  $('admin').hidden=!admin;$('student').hidden=admin;say('');
+  $('rAdmin').setAttribute('aria-pressed',admin);$('rStudent').setAttribute('aria-pressed',!admin);
+  $('rAdmin').style.opacity=admin?1:.55;$('rStudent').style.opacity=admin?.55:1;
+}
+$('rAdmin').onclick=()=>role(true);$('rStudent').onclick=()=>role(false);
+document.querySelectorAll('[data-tab]').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-selected',x===t);$(x.dataset.tab).hidden=x!==t});
+  say('');
+});
+role(true);render();
+</script>
+<script type="module">
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+import { getAuth, signOut } from
+"https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAgsYU_DixkJghEAYKdzhwIXJODEzXr1pA",
+  authDomain: "library-management-syste-cbba9.firebaseapp.com",
+  projectId: "library-management-syste-cbba9",
+  storageBucket: "library-management-syste-cbba9.firebasestorage.app",
+  messagingSenderId: "830466962852",
+  appId: "1:830466962852:web:65f77ec6a8c0374aa6fd31"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+const isOtpVerified = sessionStorage.getItem("otpVerified") === "true";
+if (!isOtpVerified) {
+  window.location.replace("login.html");
+} else {
+  document.body.style.visibility = "visible";
+}
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  sessionStorage.removeItem("otpVerified");
+  sessionStorage.removeItem("otpUserEmail");
+  try {
+    await signOut(auth);
+  } catch (_) {}
+  window.location.replace("login.html");
+});
+</script>
+</body>
+</html>
