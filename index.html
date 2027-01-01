@@ -22,7 +22,8 @@ nav button[aria-selected=true]{background:#1f3a5f;color:#fff}
 button.small{padding:5px 10px;font-size:.85rem}
 button.del{background:#b23a3a}
 h2{font-size:1.05rem;margin:14px 0 8px}
-.roles{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.roles{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.role-badge{font-size:.85rem;padding:4px 10px;border-radius:999px;background:#e4ebf5;color:#1f3a5f;font-weight:600}
 form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 input,select{font:inherit;padding:9px;border:1px solid #c5cfdd;border-radius:8px;flex:1;min-width:150px;background:#fff;color:inherit}
 .wrap{overflow-x:auto}
@@ -39,12 +40,13 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebf2;vertical-align
 </header>
 <main>
   <div class="roles">
-    <button id="rAdmin">Librarian / Admin</button>
-    <button id="rStudent">Student / Member</button>
+    <button id="rAdmin" type="button">Librarian / Admin</button>
+    <button id="rStudent" type="button">Student / Member</button>
+    <span id="roleBadge" class="role-badge">Role: student</span>
   </div>
   <p id="msg" role="status"></p>
 
-  <div id="admin">
+  <div id="admin" hidden>
   <div class="stats">
     <div class="stat">Total copies<b id="sTotal">0</b></div>
     <div class="stat">Available<b id="sAvail">0</b></div>
@@ -68,7 +70,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebf2;vertical-align
       <button>Add book</button>
     </form>
     <div class="wrap"><table><thead><tr><th>Book ID</th><th>Title</th><th>Author</th><th>Category</th><th>Quantity</th><th>Status</th><th></th></tr></thead><tbody id="bookRows"></tbody></table></div>
-    <p><button id="sample" class="small">Load sample data</button></p>
+    <p><button id="sample" class="small" type="button">Load sample data</button></p>
   </section>
 
   <section id="members" hidden>
@@ -117,6 +119,28 @@ const day=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const fineFor=t=>Math.max(0,Math.round((day(t.returned||Date.now())-day(t.due))/DAY))*FINE_PER_DAY;
 const fmt=t=>new Date(t).toLocaleDateString('en-IN');
 const say=t=>$('msg').textContent=t;
+
+function getAuthSession(){
+  return{
+    token:sessionStorage.getItem('authToken')||'',
+    role:(sessionStorage.getItem('userRole')||'student').toLowerCase(),
+    email:(sessionStorage.getItem('userEmail')||sessionStorage.getItem('otpUserEmail')||'').toLowerCase()
+  };
+}
+
+async function apiFetch(url,options={}){
+  const{token}=getAuthSession();
+  const headers={...(options.headers||{}),...(token?{Authorization:'Bearer '+token}:{})};
+  const res=await fetch(url,{...options,headers});
+  if(res.status===401){
+    sessionStorage.clear();
+    window.location.replace('login.html');
+    throw new Error('Session expired. Please log in again.');
+  }
+  return res;
+}
+window.apiFetch=apiFetch;
+
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){say('Data could not be saved in this browser.')}render()}
 function row(cells,btn){
   const tr=document.createElement('tr');
@@ -132,16 +156,21 @@ function fill(sel,label,items){
 }
 const put=(id,rows)=>$(id).replaceChildren(...rows);
 function render(){
+  const isAdmin=getAuthSession().role==='admin';
   put('bookRows',data.books.map(b=>{const a=b.qty-out(b.id);
-    return row([b.id,b.title,b.author,b.category,a+' / '+b.qty,a?'Available':'Issued'],{text:'Remove',cls:'del',fn:()=>{
+    const btn=isAdmin?{text:'Remove',cls:'del',fn:()=>{
       if(out(b.id))return say('This book is issued. Return it before removing.');
-      data.books=data.books.filter(x=>x!==b);say('');save()}})}));
-  put('memberRows',data.members.map(m=>row([m.id,m.name,m.email,m.phone,m.role],{text:'Remove',cls:'del',fn:()=>{
+      data.books=data.books.filter(x=>x!==b);say('');save()}}:null;
+    return row([b.id,b.title,b.author,b.category,a+' / '+b.qty,a?'Available':'Issued'],btn)}));
+  put('memberRows',data.members.map(m=>{
+    const btn=isAdmin?{text:'Remove',cls:'del',fn:()=>{
       if(open_().some(t=>t.member===m.id))return say('This member has a book. Return it before removing.');
-      data.members=data.members.filter(x=>x!==m);say('');save()}})));
+      data.members=data.members.filter(x=>x!==m);say('');save()}}:null;
+    return row([m.id,m.name,m.email,m.phone,m.role],btn)}));
   put('loanRows',open_().map(t=>{
-    const tr=row([t.id,t.title,t.name,fmt(t.issued),fmt(t.due),'₹'+fineFor(t)],{text:'Return',fn:()=>{
-      t.returned=Date.now();t.fine=fineFor(t);say(t.fine?'Collect late fine: ₹'+t.fine:'Book returned.');save()}});
+    const btn=isAdmin?{text:'Return',fn:()=>{
+      t.returned=Date.now();t.fine=fineFor(t);say(t.fine?'Collect late fine: ₹'+t.fine:'Book returned.');save()}}:null;
+    const tr=row([t.id,t.title,t.name,fmt(t.issued),fmt(t.due),'₹'+fineFor(t)],btn);
     if(fineFor(t))tr.children[4].className='late';return tr}));
   put('txRows',data.tx.map(t=>row([t.id,t.title,t.name,fmt(t.issued),fmt(t.due),t.returned?fmt(t.returned):'Not returned','₹'+(t.returned?t.fine:fineFor(t))])));
   const q=$('search').value.trim().toLowerCase();
@@ -154,9 +183,13 @@ function render(){
   const total=data.books.reduce((n,b)=>n+b.qty,0);
   $('sTotal').textContent=total;$('sIssued').textContent=open_().length;$('sAvail').textContent=total-open_().length;
   $('sMembers').textContent=data.members.length;$('sLate').textContent=open_().filter(t=>fineFor(t)).length;
-  $('sample').hidden=data.books.length+data.members.length>0;
+  $('sample').hidden=!isAdmin||(data.books.length+data.members.length>0);
 }
-function onAdd(id,fn){$(id).onsubmit=e=>{e.preventDefault();say('');fn(Object.fromEntries(new FormData(e.target)));e.target.reset();save()}}
+function requireAdmin(){
+  if(getAuthSession().role!=='admin'){say('Admin access required.');return false}
+  return true;
+}
+function onAdd(id,fn){$(id).onsubmit=e=>{e.preventDefault();if(!requireAdmin())return;say('');fn(Object.fromEntries(new FormData(e.target)));e.target.reset();save()}}
 const addBook=(title,author,category,qty)=>data.books.push({id:nextId('B'),title,author,category,qty});
 const addMember=(name,email,phone,role)=>data.members.push({id:nextId('U'),name,email,phone,role});
 onAdd('bookForm',f=>addBook(f.title.trim(),f.author.trim(),f.category.trim(),Math.max(1,parseInt(f.qty,10)||1)));
@@ -167,6 +200,7 @@ onAdd('issueForm',f=>{
   data.tx.push({id:nextId('I'),book:b.id,member:m.id,title:b.title,name:m.name,issued:Date.now(),due:Date.now()+14*DAY,returned:null,fine:0});
 });
 $('sample').onclick=()=>{
+  if(!requireAdmin())return;
   addBook('Let Us C','Yashavant Kanetkar','Programming',3);
   addBook('Database System Concepts','Silberschatz','Database',2);
   addBook('Shyamchi Aai','Sane Guruji','Marathi',4);
@@ -174,17 +208,46 @@ $('sample').onclick=()=>{
   say('Sample data added.');save();
 };
 $('search').oninput=render;$('meSel').onchange=render;
-function role(admin){
-  $('admin').hidden=!admin;$('student').hidden=admin;say('');
-  $('rAdmin').setAttribute('aria-pressed',admin);$('rStudent').setAttribute('aria-pressed',!admin);
-  $('rAdmin').style.opacity=admin?1:.55;$('rStudent').style.opacity=admin?.55:1;
+
+function setView(admin){
+  const canAdmin=getAuthSession().role==='admin';
+  const allowAdmin=Boolean(admin&&canAdmin);
+  $('admin').hidden=!allowAdmin;
+  $('student').hidden=allowAdmin;
+  say('');
+  $('rAdmin').hidden=!canAdmin;
+  $('rAdmin').disabled=!canAdmin;
+  $('rAdmin').setAttribute('aria-pressed',allowAdmin);
+  $('rStudent').setAttribute('aria-pressed',!allowAdmin);$('rAdmin').style.opacity=allowAdmin?1:.55;
+  $('rStudent').style.opacity=allowAdmin?.55:1;
 }
-$('rAdmin').onclick=()=>role(true);$('rStudent').onclick=()=>role(false);
+window.applyRoleLock=async function(){
+  const{token,role,email}=getAuthSession();
+  let verifiedRole=role;
+  if(token){
+    try{
+      const res=await fetch('/api/me',{headers:{Authorization:'Bearer '+token}});
+      if(res.ok){
+        const me=await res.json();
+        if(me&&me.role){
+          verifiedRole=String(me.role).toLowerCase();
+          sessionStorage.setItem('userRole',verifiedRole);
+        }
+      }
+    }catch(_){}
+  }
+  $('roleBadge').textContent='Role: '+verifiedRole+(email?' ('+email+')':'');
+  setView(verifiedRole==='admin');
+  render();
+};
+
+$('rAdmin').onclick=()=>{if(requireAdmin())setView(true)};$('rStudent').onclick=()=>setView(false);
 document.querySelectorAll('[data-tab]').forEach(t=>t.onclick=()=>{
+  if(!requireAdmin())return;
   document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-selected',x===t);$(x.dataset.tab).hidden=x!==t});
   say('');
 });
-role(true);render();
+setView(false);render();
 </script>
 <script type="module">
 import { initializeApp } from
@@ -205,20 +268,23 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
 const isOtpVerified = sessionStorage.getItem("otpVerified") === "true";
-if (!isOtpVerified) {
+const authToken = sessionStorage.getItem("authToken") || "";
+if (!isOtpVerified && !authToken) {
   window.location.replace("login.html");
 } else {
+  if (typeof window.applyRoleLock === "function") {
+    await window.applyRoleLock();
+  }
   document.body.style.visibility = "visible";
 }
 
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   sessionStorage.removeItem("otpVerified");
   sessionStorage.removeItem("otpUserEmail");
+  sessionStorage.removeItem("authToken");
+  sessionStorage.removeItem("userRole");
+  sessionStorage.removeItem("userEmail");
   try {
     await signOut(auth);
   } catch (_) {}
   window.location.replace("login.html");
-});
-</script>
-</body>
-</html>
