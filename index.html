@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1f3a5f">
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#f3f5f8;color:#1c2430;visibility:hidden}
+body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#f3f5f8;color:#1c2430}
 header{background:#1f3a5f;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 header h1{margin:0;font-size:1.35rem}
 main{max-width:960px;margin:auto;padding:16px}
@@ -129,4 +129,325 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebf2;vertical-align
     </div>
     <h2>My issued books</h2>
     <form onsubmit="return false"><select id="meSel" aria-label="Your name"></select></form>
-    <div
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Book</th><th>Issue date</th><th>Due date</th><th>Fine</th></tr></thead>
+        <tbody id="myRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const KEY = "library-data-v2";
+const FINE_PER_DAY = 5;
+const DAY = 864e5;
+let data = { books: [], members: [], tx: [], n: { B: 0, U: 0, I: 0 } };
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && Array.isArray(saved.tx)) data = saved;
+} catch (_) {}
+
+const $ = (id) => document.getElementById(id);
+const nextId = (prefix) => prefix + (++data.n[prefix]);
+const openLoans = () => data.tx.filter((t) => !t.returned);
+const outCount = (bookId) => openLoans().filter((t) => t.book === bookId).length;
+const dayStart = (ts) => {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const fineFor = (tx) => Math.max(0, Math.round((dayStart(tx.returned || Date.now()) - dayStart(tx.due)) / DAY)) * FINE_PER_DAY;
+const fmt = (ts) => new Date(ts).toLocaleDateString("en-IN");
+const say = (text) => { $("msg").textContent = text; };
+
+function getAuthSession() {
+  return {
+    token: sessionStorage.getItem("authToken") || "",
+    role: (sessionStorage.getItem("userRole") || "student").toLowerCase(),
+    email: (sessionStorage.getItem("userEmail") || sessionStorage.getItem("otpUserEmail") || "").toLowerCase()
+  };
+}
+
+async function apiFetch(url, options = {}) {
+  const { token } = getAuthSession();
+  const headers = {
+    ...(options.headers || {}),
+    ...(token ? { Authorization: "Bearer " + token } : {})
+  };
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 401) {
+    sessionStorage.clear();
+    window.location.replace("/login.html");
+    throw new Error("Session expired. Please log in again.");
+  }
+  return res;
+}
+window.apiFetch = apiFetch;
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data));
+  } catch (_) {
+    say("Data could not be saved in this browser.");
+  }
+  render();
+}
+
+function row(cells, btn) {
+  const tr = document.createElement("tr");
+  cells.forEach((cell) => {
+    const td = document.createElement("td");
+    td.textContent = cell;
+    tr.appendChild(td);
+  });
+  if (btn) {
+    const td = document.createElement("td");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = btn.text;
+    b.className = "small " + (btn.cls || "");
+    b.onclick = btn.fn;
+    td.appendChild(b);
+    tr.appendChild(td);
+  }
+  return tr;
+}
+
+function fill(sel, label, items) {
+  const keep = sel.value;
+  sel.replaceChildren(new Option(label, ""));
+  items.forEach((item) => sel.add(new Option(item[1], item[0])));
+  if (items.some((item) => item[0] === keep)) sel.value = keep;
+}
+
+const put = (id, rows) => $(id).replaceChildren(...rows);
+
+function render() {
+  const isAdmin = getAuthSession().role === "admin";
+
+  put("bookRows", data.books.map((b) => {
+    const avail = b.qty - outCount(b.id);
+    const btn = isAdmin ? {
+      text: "Remove",
+      cls: "del",
+      fn: () => {
+        if (outCount(b.id)) return say("This book is issued. Return it before removing.");
+        data.books = data.books.filter((x) => x !== b);
+        say("");
+        save();
+      }
+    } : null;
+    return row([b.id, b.title, b.author, b.category, avail + " / " + b.qty, avail ? "Available" : "Issued"], btn);
+  }));
+
+  put("memberRows", data.members.map((m) => {
+    const btn = isAdmin ? {
+      text: "Remove",
+      cls: "del",
+      fn: () => {
+        if (openLoans().some((t) => t.member === m.id)) return say("This member has a book. Return it before removing.");
+        data.members = data.members.filter((x) => x !== m);
+        say("");
+        save();
+      }
+    } : null;
+    return row([m.id, m.name, m.email, m.phone, m.role], btn);
+  }));
+
+  put("loanRows", openLoans().map((t) => {
+    const fine = fineFor(t);
+    const btn = isAdmin ? {
+      text: "Return",
+      fn: () => {
+        t.returned = Date.now();
+        t.fine = fineFor(t);
+        say(t.fine ? "Collect late fine: INR " + t.fine : "Book returned.");
+        save();
+      }
+    } : null;
+    const tr = row([t.id, t.title, t.name, fmt(t.issued), fmt(t.due), "INR " + fine], btn);
+    if (fine) tr.children[4].className = "late";
+    return tr;
+  }));
+
+  put("txRows", data.tx.map((t) => row([
+    t.id,
+    t.title,
+    t.name,
+    fmt(t.issued),
+    fmt(t.due),
+    t.returned ? fmt(t.returned) : "Not returned",
+    "INR " + (t.returned ? t.fine : fineFor(t))
+  ])));
+
+  const q = $("search").value.trim().toLowerCase();
+  put("findRows", data.books
+    .filter((b) => (b.title + " " + b.author + " " + b.category).toLowerCase().includes(q))
+    .map((b) => row([b.title, b.author, b.category, b.qty - outCount(b.id)])));
+
+  fill($("bookSel"), "Select book", data.books.filter((b) => b.qty > outCount(b.id)).map((b) => [b.id, b.id + " - " + b.title]));
+  fill($("memberSel"), "Select member", data.members.map((m) => [m.id, m.id + " - " + m.name]));
+  fill($("meSel"), "Select your name", data.members.map((m) => [m.id, m.id + " - " + m.name]));
+
+  put("myRows", openLoans()
+    .filter((t) => t.member === $("meSel").value)
+    .map((t) => row([t.title, fmt(t.issued), fmt(t.due), "INR " + fineFor(t)])));
+
+  const total = data.books.reduce((sum, b) => sum + b.qty, 0);
+  $("sTotal").textContent = total;
+  $("sIssued").textContent = openLoans().length;
+  $("sAvail").textContent = total - openLoans().length;
+  $("sMembers").textContent = data.members.length;
+  $("sLate").textContent = openLoans().filter((t) => fineFor(t)).length;
+  $("sample").hidden = !isAdmin || (data.books.length + data.members.length > 0);
+}
+
+function requireAdmin() {
+  if (getAuthSession().role !== "admin") {
+    say("Admin access required.");
+    return false;
+  }
+  return true;
+}
+
+function onAdd(id, fn) {
+  $(id).onsubmit = (e) => {
+    e.preventDefault();
+    if (!requireAdmin()) return;
+    say("");
+    fn(Object.fromEntries(new FormData(e.target)));
+    e.target.reset();
+    save();
+  };
+}
+
+const addBook = (title, author, category, qty) => data.books.push({ id: nextId("B"), title, author, category, qty });
+const addMember = (name, email, phone, role) => data.members.push({ id: nextId("U"), name, email, phone, role });
+
+onAdd("bookForm", (f) => addBook(f.title.trim(), f.author.trim(), f.category.trim(), Math.max(1, parseInt(f.qty, 10) || 1)));
+onAdd("memberForm", (f) => addMember(f.name.trim(), f.email.trim(), f.phone.trim(), f.role));
+onAdd("issueForm", (f) => {
+  const b = data.books.find((x) => x.id === f.book);
+  const m = data.members.find((x) => x.id === f.member);
+  if (!b || !m) return say("Please select both book and member.");
+  if (b.qty <= outCount(b.id)) return say("No copies available.");
+  const issued = Date.now();
+  data.tx.push({
+    id: nextId("I"),
+    book: b.id,
+    title: b.title,
+    member: m.id,
+    name: m.name,
+    issued,
+    due: issued + 14 * DAY,
+    returned: null,
+    fine: 0
+  });
+});
+
+$("sample").onclick = () => {
+  if (!requireAdmin()) return;
+  addBook("Clean Code", "Robert C. Martin", "Programming", 3);
+  addBook("Atomic Habits", "James Clear", "Self-Help", 2);
+  addMember("Rahul Patil", "rahul@example.com", "9876543210", "Student");
+  addMember("Sneha Kulkarni", "sneha@example.com", "9123456780", "Teacher");
+  say("Sample data loaded.");
+  save();
+};
+
+$("search").oninput = render;
+$("meSel").onchange = render;
+
+document.querySelectorAll("nav button").forEach((btn) => {
+  btn.onclick = () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", b === btn));
+    ["books", "members", "issue", "history"].forEach((id) => {
+      $(id).hidden = id !== tab;
+    });
+  };
+});
+
+(function () {
+  function applyRoleLock(role, email) {
+    const normalized = String(role || "student").toLowerCase();
+    const isAdmin = normalized === "admin";
+    const badge = $("roleBadge");
+    if (badge) {
+      badge.textContent = "Role: " + normalized + (email ? " (" + email + ")" : "");
+    }
+    const adminBtn = $("rAdmin");
+    const studentBtn = $("rStudent");
+    if (adminBtn) adminBtn.hidden = !isAdmin;
+    if (studentBtn) studentBtn.hidden = isAdmin;
+
+    const adminBox = $("admin");
+    const studentBox = $("student");
+    if (adminBox) adminBox.hidden = !isAdmin;
+    if (studentBox) studentBox.hidden = isAdmin;
+  }
+
+  function showAndRedirectLogin() {
+    sessionStorage.clear();
+    window.location.replace("/login.html");
+  }
+
+  async function initAuth() {
+    const { token, role, email } = getAuthSession();
+    if (!token) {
+      return showAndRedirectLogin();
+    }
+
+    applyRoleLock(role, email);
+    render();
+
+    try {
+      const res = await fetch("/api/me", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (res.status === 401) {
+        return showAndRedirectLogin();
+      }
+      if (res.ok) {
+        const me = await res.json();
+        sessionStorage.setItem("userRole", me.role || role || "student");
+        sessionStorage.setItem("userEmail", me.email || email || "");
+        applyRoleLock(me.role, me.email);
+        render();
+      }
+    } catch (_) {
+      // Keep local session UI if /api/me is temporarily unreachable
+    }
+  }
+
+  const logoutBtn = $("logoutBtn");
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", async () => {
+      const { token } = getAuthSession();
+      try {
+        if (token) {
+          await fetch("/api/logout", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + token }
+          });
+        }
+      } catch (_) {}
+      showAndRedirectLogin();
+    });
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initAuth);
+  } else {
+    initAuth();
+  }
+})();
+</script>
+</body>
+</html>
