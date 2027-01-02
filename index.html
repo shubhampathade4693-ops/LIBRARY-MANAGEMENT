@@ -174,4 +174,626 @@ dialog::backdrop{background:rgba(15,23,42,.6);backdrop-filter:blur(4px)}
 .bottom-nav button[aria-selected=true]{background:var(--blue);color:#fff}
 
 .toast{
-  position:fixed;
+  position:fixed;left:50%;bottom:78px;transform:translateX(-50%) translateY(12px);
+  background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;
+  font-size:.86rem;font-weight:700;opacity:0;transition:all .2s ease;pointer-events:none;z-index:90;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.msg{min-height:1.2em;margin:0 0 10px;color:var(--red);font-weight:700;font-size:.88rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="shell">
+  <section class="hero">
+    <div class="hero-art">
+      <div>
+        <span class="tag">DIGITAL LIBRARY</span>
+        <h2>Discover Your Next Read</h2>
+        <p>Automatic Marathi &amp; English covers, ISBN lookup, member approval &amp; ₹5/day fine tracking.</p>
+      </div>
+    </div>
+    <div class="hero-side">
+      <div class="top-row">
+        <span id="rolePill" class="pill">Student / Member</span>
+        <span id="userBadge" class="pill">...</span>
+      </div>
+      <div>
+        <div style="font-size:.82rem;color:var(--muted)">Signed in account</div>
+        <div id="roleMeta" style="font-weight:800;margin-top:2px">Checking...</div>
+      </div>
+      <div class="btn-row">
+        <button id="themeBtn" type="button" class="ghost small">Dark Mode</button>
+        <button id="logoutBtn" type="button" class="ghost small">Logout</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi"><div class="lbl">Books</div><div id="statBooks" class="val">0</div></div>
+    <div class="kpi"><div class="lbl">Available</div><div id="statCopies" class="val">0</div></div>
+    <div class="kpi"><div class="lbl">Approved</div><div id="statMembers" class="val">0</div></div>
+    <div class="kpi"><div class="lbl">Issued</div><div id="statLoans" class="val">0</div></div>
+    <div class="kpi"><div class="lbl">Total Fine</div><div id="statFine" class="val">₹0</div></div>
+  </section>
+
+  <p id="statusMsg" class="msg" role="status"></p>
+
+  <section id="tab-books" class="card">
+    <div class="toolbar">
+      <input id="bookSearch" type="search" placeholder="Search title, author, category, language...">
+      <select id="langFilter" style="max-width:170px">
+        <option value="All">All Languages</option>
+        <option value="Marathi">Marathi</option>
+        <option value="English">English</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <button id="viewBtn" type="button" class="ghost small">Table</button>
+    </div>
+    <div id="catChips" class="chips"></div>
+
+    <div id="addBookBox" class="add-box" hidden>
+      <h3>Add Book (Auto Cover)</h3>
+      <div class="grid">
+        <input id="bTitle" placeholder="Title (Marathi / English)">
+        <input id="bAuthor" placeholder="Author">
+        <input id="bCat" placeholder="Category">
+        <select id="bLang">
+          <option value="Auto">Language: Auto</option>
+          <option value="Marathi">Marathi</option>
+          <option value="English">English</option>
+          <option value="Hindi">Hindi</option>
+        </select>
+        <input id="bQty" type="number" min="1" placeholder="Copies">
+        <input id="bIsbn" placeholder="ISBN (optional, best match)">
+      </div>
+      <button id="addBookBtn" type="button">+ Add to Shelf</button>
+    </div>
+
+    <div id="shelfGrid" class="shelf"></div>
+
+    <div id="tableBox" class="table-wrap" hidden style="margin-top:12px">
+      <table>
+        <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Language</th><th>Available</th><th id="bookActTh" hidden>Action</th></tr></thead>
+        <tbody id="bookRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-members" class="card" hidden>
+    <h2 style="margin:0 0 12px">Members</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role &amp; Status</th><th>Action</th></tr></thead>
+        <tbody id="memberRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-issue" class="card" hidden>
+    <h2 style="margin:0 0 12px">Issue / Return</h2>
+    <div class="grid">
+      <select id="issueMember"></select>
+      <select id="issueBook"></select>
+      <button id="issueBtn" type="button">Issue Book</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Fine</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="txRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="studentLoansBox" class="card">
+    <h2 style="margin:0 0 12px">My Issued Books</h2>
+    <select id="myNameSelect"><option value="">Select your name</option></select>
+    <div class="table-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Book</th><th>Issue Date</th><th>Due Date</th><th>Fine</th><th>Status</th></tr></thead>
+        <tbody id="myLoanRows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<dialog id="bookModal">
+  <div class="modal-body">
+    <img id="mCover" class="modal-cover" alt="Book cover">
+    <div>
+      <div id="mCat" class="badge wait" style="margin-left:0"></div>
+      <div id="mLang" class="badge ok"></div>
+      <h3 id="mTitle" style="margin:8px 0 4px"></h3>
+      <div id="mAuthor" style="color:var(--muted)"></div>
+      <div id="mAvail" style="margin-top:8px;font-weight:700"></div>
+    </div>
+    <div class="btn-row" style="justify-content:flex-end">
+      <button id="closeModalBtn" type="button" class="ghost small">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<nav id="bottomNav" class="bottom-nav" aria-label="Navigation" hidden>
+  <button type="button" data-tab="books" aria-selected="true">Books</button>
+  <button type="button" data-tab="members" aria-selected="false">Members</button>
+  <button type="button" data-tab="issue" aria-selected="false">Issue</button>
+</nav>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const STORAGE_KEY = "library-data-v2";
+const FINE_PER_DAY = 5;
+const GRADS = [
+  "linear-gradient(135deg,#0f766e,#14b8a6)",
+  "linear-gradient(135deg,#9a3412,#f59e0b)",
+  "linear-gradient(135deg,#1d4ed8,#38bdf8)",
+  "linear-gradient(135deg,#831843,#f43f5e)",
+  "linear-gradient(135deg,#312e81,#8b5cf6)",
+  "linear-gradient(135deg,#3f6212,#84cc16)"
+];
+
+const MARATHI_ALIASES = [
+  [/शिवछत्रपती|shivchhatrapati|shivaji/i, "Raja Shivchhatrapati Babasaheb Purandare"],
+  [/मृत्यूंजय|mrityunjaya/i, "Mrityunjaya Shivaji Sawant"],
+  [/श्यामची आई|shyamchi aai/i, "Shyamchi Aai Sane Guruji"],
+  [/बटाट्याची चाळ|batatyachi chawl/i, "Batatyachi Chawl PL Deshpande"],
+  [/ययाती|yayati/i, "Yayati VS Khandekar"],
+  [/कोसला|kosala/i, "Kosala Bhalchandra Nemade"]
+];
+
+let auth = { token: "", role: "student", email: "" };
+let data = { books: [], members: [], tx: [], n: { B: 0, U: 0, I: 0 } };
+let activeTab = "books";
+let selectedCat = "All";
+let tableMode = false;
+const coverCache = new Map();
+
+function gradFor(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return GRADS[h % GRADS.length];
+}
+
+function cleanIsbn(v) { return String(v || "").replace(/[^0-9Xx]/g, ""); }
+
+function detectLanguage(title, author) {
+  const combined = `${title || ""} ${author || ""}`;
+  if (/[\u0900-\u097F]/.test(title || "") || MARATHI_ALIASES.some(([re]) => re.test(combined))) {
+    return "Marathi";
+  }
+  return "English";
+}
+
+async function googleBooksCover(query) {
+  try {
+    const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3`);
+    if (!res.ok) return "";
+    const json = await res.json();
+    for (const item of (json?.items || [])) {
+      const links = item?.volumeInfo?.imageLinks;
+      const thumb = links?.thumbnail || links?.smallThumbnail;
+      if (thumb) return thumb.replace(/^http:\/\//i, "https://").replace("&edge=curl", "");
+    }
+  } catch (_) {}
+  return "";
+}
+
+async function resolveCover(b) {
+  const isbn = cleanIsbn(b.isbn);
+  const key = b.id || `${isbn}|${b.title}|${b.author}`;
+  if (coverCache.has(key)) return coverCache.get(key);
+
+  if (isbn) {
+    const gb = await googleBooksCover(`isbn:${isbn}`);
+    if (gb) { coverCache.set(key, gb); return gb; }
+    const olIsbn = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+    coverCache.set(key, olIsbn);
+    return olIsbn;
+  }
+
+  const title = (b.title || "").trim();
+  const author = (b.author || "").trim();
+  if (!title) return "";
+
+  const alias = MARATHI_ALIASES.find(([re]) => re.test(`${title} ${author}`));
+  const queries = [
+    alias ? alias[1] : "",
+    `${title} ${author && author !== "-" ? author : ""}`.trim(),
+    title
+  ].filter(Boolean);
+
+  for (const q of queries) {
+    const gb = await googleBooksCover(q);
+    if (gb) { coverCache.set(key, gb); return gb; }
+  }
+
+  const olTitle = `https://covers.openlibrary.org/b/title/${encodeURIComponent(alias ? alias[1] : title)}-L.jpg?default=false`;
+  coverCache.set(key, olTitle);
+  return olTitle;
+}
+
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+function say(t) { $("statusMsg").textContent = t || ""; }
+function openLoans() { return data.tx.filter((t) => !t.returned); }
+
+function calcFine(t) {
+  if (t.returned && typeof t.fine === "number") return t.fine;
+  if (!t.dueDate) return 0;
+  const due = new Date(`${t.dueDate}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return 0;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.floor((today - due) / 86400000);
+  return days > 0 ? days * FINE_PER_DAY : 0;
+}
+
+function row(cells, actionEl) {
+  const tr = document.createElement("tr");
+  cells.forEach((c) => { const td = document.createElement("td"); td.textContent = c ?? ""; tr.appendChild(td); });
+  if (actionEl) { const td = document.createElement("td"); td.appendChild(actionEl); tr.appendChild(td); }
+  return tr;
+}
+function put(id, rows) { const tb = $(id); tb.innerHTML = ""; rows.forEach((r) => tb.appendChild(r)); }
+
+async function apiFetch(url, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {}, { Authorization: `Bearer ${auth.token}` });
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  if (res.status === 401) { sessionStorage.clear(); window.location.replace("/login.html"); }
+  return res;
+}
+
+async function syncToServer() {
+  if (auth.role !== "admin") return;
+  try {
+    const res = await apiFetch("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) { const err = await res.json().catch(() => ({})); if (err.message) say(err.message); }
+  } catch (_) {}
+}
+
+function save(msg = "") {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+  syncToServer();
+  render();
+  if (msg) toast(msg);
+}
+
+async function openBookModal(b, avail) {
+  const img = $("mCover");
+  img.removeAttribute("src");
+  $("mCat").textContent = b.category || "General";
+  $("mLang").textContent = b.language || detectLanguage(b.title, b.author);
+  $("mTitle").textContent = b.title;
+  $("mAuthor").textContent = `Author: ${b.author || "-"}`;
+  $("mAvail").textContent = `Available copies: ${avail}`;
+  $("bookModal").showModal();
+
+  const url = await resolveCover(b);
+  if (url) {
+    img.onload = () => { if (img.naturalWidth && img.naturalWidth < 90) img.removeAttribute("src"); };
+    img.onerror = () => img.removeAttribute("src");
+    img.src = url;
+  }
+}
+
+function renderKPIs() {
+  const copies = data.books.reduce((s, b) => s + Number(b.available ?? b.qty ?? 0), 0);
+  const approved = data.members.filter((m) => m.status === "Approved").length;
+  const fine = data.tx.reduce((s, t) => s + calcFine(t), 0);
+  $("statBooks").textContent = data.books.length;
+  $("statCopies").textContent = copies;
+  $("statMembers").textContent = auth.role === "admin" ? approved : data.members.length;
+  $("statLoans").textContent = openLoans().length;
+  $("statFine").textContent = `₹${fine}`;
+}
+
+function renderCats() {
+  const cats = ["All", ...new Set(data.books.map((b) => (b.category || "General").trim()).filter(Boolean))];
+  if (!cats.includes(selectedCat)) selectedCat = "All";
+  const box = $("catChips");
+  box.innerHTML = "";
+  cats.forEach((c) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip" + (c === selectedCat ? " active" : "");
+    btn.textContent = c;
+    btn.onclick = () => { selectedCat = c; render(); };
+    box.appendChild(btn);
+  });
+}
+
+function render() {
+  const isAdmin = auth.role === "admin";
+  $("userBadge").textContent = auth.email;
+  $("rolePill").textContent = isAdmin ? "Admin" : "Student";
+  $("roleMeta").textContent = isAdmin ? "Librarian / Admin" : "Student / Member";
+  $("bottomNav").hidden = !isAdmin;
+  $("addBookBox").hidden = !isAdmin;
+  $("bookActTh").hidden = !isAdmin;
+  $("studentLoansBox").hidden = isAdmin;
+
+  $("tab-books").hidden = isAdmin && activeTab !== "books";
+  $("tab-members").hidden = !isAdmin || activeTab !== "members";
+  $("tab-issue").hidden = !isAdmin || activeTab !== "issue";
+
+  renderKPIs();
+  renderCats();
+
+  const q = $("bookSearch").value.trim().toLowerCase();
+  const langSel = $("langFilter").value;
+  const books = data.books.filter((b) => {
+    const lang = b.language || detectLanguage(b.title, b.author);
+    const catOk = selectedCat === "All" || (b.category || "General").trim() === selectedCat;
+    const langOk = langSel === "All" || lang === langSel;
+    const qOk = !q || [b.title, b.author, b.category, lang, b.isbn].some((v) => String(v || "").toLowerCase().includes(q));
+    return catOk && langOk && qOk;
+  });
+
+  $("shelfGrid").hidden = tableMode;
+  $("tableBox").hidden = !tableMode;
+  $("viewBtn").textContent = tableMode ? "Shelf" : "Table";
+
+  if (!tableMode) {
+    const grid = $("shelfGrid");
+    grid.innerHTML = "";
+    books.forEach((b) => {
+      const avail = b.available ?? b.qty ?? 0;
+      const lang = b.language || detectLanguage(b.title, b.author);
+      const card = document.createElement("article");
+      card.className = "book";
+      card.onclick = () => openBookModal(b, avail);
+
+      const coverBox = document.createElement("div");
+      coverBox.className = "cover-box";
+      coverBox.innerHTML = `<span class="cat-tag">${b.category || "General"}</span>`;
+
+      const fallback = document.createElement("div");
+      fallback.className = "cover-fallback";
+      fallback.style.background = gradFor(b.title || b.id);
+      fallback.innerHTML = `
+        <span class="mini" style="margin-top:26px">${b.author || "Book"}</span>
+        <span class="big">${b.title}</span>
+        <span class="foot-note">${lang} Edition</span>
+      `;
+      coverBox.appendChild(fallback);
+
+      resolveCover(b).then((url) => {
+        if (!url || !card.isConnected) return;
+        const img = document.createElement("img");
+        img.alt = b.title;
+        img.onload = () => {
+          if (img.naturalWidth && img.naturalWidth >= 90) {
+            fallback.remove();
+            coverBox.appendChild(img);
+          }
+        };
+        img.src = url;
+      });
+
+      const body = document.createElement("div");
+      body.className = "book-body";
+      body.innerHTML = `
+        <div>
+          <div class="book-title">${b.title}</div>
+          <div class="book-author">${b.author || "-"}</div>
+        </div>
+        <div class="book-foot">
+          <div>
+            <span class="badge ${avail > 0 ? "ok" : "due"}" style="margin-left:0">${avail} left</span>
+            <span class="badge wait">${lang}</span>
+          </div>
+        </div>
+      `;
+      if (isAdmin) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "small del";
+        del.textContent = "Delete";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          data.books = data.books.filter((x) => x.id !== b.id);
+          save("Book deleted");
+        };
+        body.querySelector(".book-foot").appendChild(del);
+      }
+      card.append(coverBox, body);
+      grid.appendChild(card);
+    });
+  } else {
+    put("bookRows", books.map((b) => {
+      const lang = b.language || detectLanguage(b.title, b.author);
+      let act = null;
+      if (isAdmin) {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "small del"; btn.textContent = "Delete";
+        btn.onclick = () => { data.books = data.books.filter((x) => x.id !== b.id); save("Book deleted"); };
+        act = btn;
+      }
+      return row([b.title, b.author || "-", b.category || "-", lang, b.available ?? b.qty ?? 0], act);
+    }));
+  }
+
+  if (isAdmin) {
+    put("memberRows", data.members.map((m) => {
+      const status = m.status === "Approved" ? "Approved" : "Pending";
+      const wrap = document.createElement("div"); wrap.className = "act-wrap";
+      if (status !== "Approved") {
+        const appBtn = document.createElement("button");
+        appBtn.type = "button"; appBtn.className = "small"; appBtn.textContent = "Approve";
+        appBtn.onclick = async () => {
+          appBtn.disabled = true;
+          const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}/status`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "Approved" })
+          });
+          if (res.ok) { m.status = "Approved"; say(""); save(`${m.name} approved`); }
+          else { appBtn.disabled = false; }
+        };
+        wrap.appendChild(appBtn);
+      }
+      const delBtn = document.createElement("button");
+      delBtn.type = "button"; delBtn.className = "small del"; delBtn.textContent = "Remove";
+      delBtn.onclick = async () => {
+        if (openLoans().some((t) => t.member === m.id)) return say("Return book before removing.");
+        delBtn.disabled = true;
+        const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}`, { method: "DELETE" });
+        if (res.ok) { data.members = data.members.filter((x) => x.id !== m.id); say(""); save("Removed"); }
+        else { delBtn.disabled = false; }
+      };
+      wrap.appendChild(delBtn);
+
+      const badge = document.createElement("span");
+      badge.className = "badge " + (status === "Approved" ? "ok" : "wait");
+      badge.textContent = status;
+      const roleTd = document.createElement("td");
+      roleTd.style.whiteSpace = "nowrap";
+      roleTd.textContent = m.role || "Student";
+      roleTd.appendChild(badge);
+
+      const tr = document.createElement("tr");
+      [m.id, m.name, m.email, m.phone].forEach((c) => { const td = document.createElement("td"); td.textContent = c ?? ""; tr.appendChild(td); });
+      const actTd = document.createElement("td"); actTd.appendChild(wrap);
+      tr.append(roleTd, actTd);
+      return tr;
+    }));
+
+    const approved = data.members.filter((m) => m.status === "Approved");
+    $("issueMember").innerHTML = approved.length
+      ? approved.map((m) => `<option value="${m.id}">${m.name} (${m.email})</option>`).join("")
+      : `<option value="">No approved members</option>`;
+    $("issueBook").innerHTML = data.books.filter((b) => (b.available ?? b.qty ?? 0) > 0)
+      .map((b) => `<option value="${b.id}">${b.title}</option>`).join("");
+
+    put("txRows", data.tx.map((t) => {
+      const m = data.members.find((x) => x.id === t.member);
+      const b = data.books.find((x) => x.id === t.book);
+      const fine = calcFine(t);
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "small";
+      btn.textContent = t.returned ? "Returned" : "Return";
+      btn.disabled = Boolean(t.returned);
+      btn.onclick = () => { t.returned = true; t.fine = calcFine(t); if (b) b.available = (b.available ?? 0) + 1; save("Book returned"); };
+      return row([m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, `₹${fine}`, t.returned ? "Returned" : "Issued"], btn);
+    }));
+  } else {
+    const mine = data.members.filter((m) => String(m.email || "").toLowerCase() === auth.email);
+    const sel = $("myNameSelect"); const prev = sel.value;
+    sel.innerHTML = `<option value="">Select your name</option>` + mine.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+    if (mine.some((m) => m.id === prev)) sel.value = prev;
+    else if (mine.length === 1) sel.value = mine[0].id;
+    const loans = data.tx.filter((t) => String(t.email || "").toLowerCase() === auth.email || (sel.value && t.member === sel.value));
+    put("myLoanRows", loans.map((t) => {
+      const b = data.books.find((x) => x.id === t.book);
+      const fine = calcFine(t);
+      const badge = document.createElement("span");
+      if (t.returned) {
+        badge.className = "badge ok";
+        badge.textContent = "Returned";
+      } else if (fine > 0) {
+        badge.className = "badge due";
+        badge.textContent = "Overdue";
+      } else {
+        badge.className = "badge wait";
+        badge.textContent = "Issued";
+      }
+      const tr = row([b ? b.title : t.book, t.issueDate, t.dueDate, `₹${fine}`], null);
+      const td = document.createElement("td");
+      td.appendChild(badge);
+      tr.appendChild(td);
+      return tr;
+    }));
+  }
+}
+
+$("closeModalBtn").onclick = () => $("bookModal").close();
+$("themeBtn").onclick = () => {
+  document.body.classList.toggle("dark");
+  $("themeBtn").textContent = document.body.classList.contains("dark") ? "Light Mode" : "Dark Mode";
+};
+$("viewBtn").onclick = () => { tableMode = !tableMode; render(); };
+$("bottomNav").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-tab]");
+  if (!btn) return;
+  activeTab = btn.dataset.tab;
+  $("bottomNav").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+  render();
+});
+$("bookSearch").oninput = render;
+$("langFilter").onchange = render;
+$("myNameSelect").onchange = render;
+
+$("addBookBtn").onclick = () => {
+  const title = $("bTitle").value.trim();
+  const author = $("bAuthor").value.trim() || "-";
+  const qty = Math.max(1, Number($("bQty").value) || 1);
+  if (!title) return say("Enter book title.");
+  const rawLang = $("bLang").value;
+  const language = rawLang === "Auto" ? detectLanguage(title, author) : rawLang;
+  data.books.push({
+    id: "B" + (++data.n.B),
+    title,
+    author,
+    category: $("bCat").value.trim() || "General",
+    language,
+    isbn: cleanIsbn($("bIsbn").value),
+    qty,
+    available: qty
+  });
+  $("bTitle").value = $("bAuthor").value = $("bCat").value = $("bQty").value = $("bIsbn").value = "";
+  $("bLang").value = "Auto";
+  say("");
+  save("Book added");
+};
+
+$("issueBtn").onclick = () => {
+  const member = data.members.find((m) => m.id === $("issueMember").value && m.status === "Approved");
+  const book = data.books.find((b) => b.id === $("issueBook").value);
+  if (!member || !book || (book.available ?? 0) <= 0) return say("Select an approved member and available book.");
+  book.available -= 1;
+  const today = new Date();
+  const due = new Date(today.getTime() + 14 * 86400000);
+  data.tx.push({ id: "I" + (++data.n.I), member: member.id, email: member.email, book: book.id, issueDate: today.toISOString().slice(0, 10), dueDate: due.toISOString().slice(0, 10), returned: false, fine: 0 });
+  say("");
+  save("Book issued");
+};
+
+$("logoutBtn").onclick = async () => {
+  try { await apiFetch("/api/logout", { method: "POST" }); } catch (_) {}
+  sessionStorage.clear();
+  window.location.replace("/login.html");
+};
+
+(async function init() {
+  const token = sessionStorage.getItem("authToken") || "";
+  if (!token) return window.location.replace("/login.html");
+  auth.token = token;
+  const meRes = await apiFetch("/api/me");
+  if (!meRes.ok) { sessionStorage.clear(); return window.location.replace("/login.html"); }
+  const me = await meRes.json();
+  auth.email = String(me.email || "").toLowerCase();
+  auth.role = me.role === "admin" ? "admin" : "student";
+  const libRes = await apiFetch("/api/library");
+  if (libRes.ok) {
+    const lib = await libRes.json();
+    data = {
+      books: Array.isArray(lib.books) ? lib.books : [],
+      members: Array.isArray(lib.members) ? lib.members : [],
+      tx: Array.isArray(lib.tx) ? lib.tx : [],
+      n: lib.n || { B: 0, U: 0, I: 0 }
+    };
+  }
+  render();
+})();
+</script>
+</body>
+</html>
