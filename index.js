@@ -11,6 +11,7 @@ const SENDER_EMAIL = process.env.SENDER_EMAIL || "shubhampathade4693@gmail.com";
 const SENDER_NAME = process.env.SENDER_NAME || "Library Management System";
 const OTP_TTL_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const FINE_PER_DAY = 5;
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "shubhampathade4693@gmail.com")
   .split(",")
@@ -61,16 +62,43 @@ function isAdminEmail(email) {
   return ADMIN_EMAILS.includes(String(email || "").trim().toLowerCase());
 }
 
+function normalizePhone(phone) {
+  return String(phone || "").replace(/\D/g, "").slice(-10);
+}
+
 function findMemberByEmail(email) {
-  return store.members.find((m) => String(m.email || "").toLowerCase() === email);
+  const target = String(email || "").trim().toLowerCase();
+  return store.members.find((m) => String(m.email || "").trim().toLowerCase() === target);
+}
+
+function findMemberByPhone(phone, excludeEmail = "") {
+  const targetPhone = normalizePhone(phone);
+  const exclude = String(excludeEmail || "").trim().toLowerCase();
+  if (!targetPhone) return null;
+  return store.members.find(
+    (m) =>
+      normalizePhone(m.phone) === targetPhone &&
+      String(m.email || "").trim().toLowerCase() !== exclude
+  );
 }
 
 function isValidPhone(phone) {
-  return /^[6-9][0-9]{9}$/.test(String(phone || "").trim());
+  return /^[6-9][0-9]{9}$/.test(normalizePhone(phone));
 }
 
 function isValidOtp(otp) {
   return /^[0-9]{6}$/.test(String(otp || "").trim());
+}
+
+function calcFine(t) {
+  if (t.returned && typeof t.fine === "number") return t.fine;
+  if (!t.dueDate) return 0;
+  const due = new Date(`${t.dueDate}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return 0;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.floor((today - due) / 86400000);
+  return days > 0 ? days * FINE_PER_DAY : 0;
 }
 
 function getBearerToken(req) {
@@ -140,7 +168,7 @@ app.post("/send-otp", async (req, res) => {
 
   const existingMember = findMemberByEmail(email);
   const name = String(req.body?.name || "").trim();
-  const phone = String(req.body?.phone || "").trim();
+  const phone = normalizePhone(req.body?.phone);
   const role = req.body?.role === "Teacher" ? "Teacher" : "Student";
 
   if (loginType === "student" && mode === "register") {
@@ -151,6 +179,12 @@ app.post("/send-otp", async (req, res) => {
     }
     if (existingMember) {
       return res.status(409).json({ message: "Account already exists. Please login with OTP." });
+    }
+    const duplicatePhoneMember = findMemberByPhone(phone, email);
+    if (duplicatePhoneMember) {
+      return res.status(409).json({
+        message: "This mobile number is already registered with another email. Use 1 mobile number for 1 email."
+      });
     }
   }
 
@@ -218,11 +252,18 @@ app.post("/verify-otp", (req, res) => {
   otpStore.delete(key);
 
   if (mode === "register" && !member) {
+    const phone = normalizePhone(record.profile.phone);
+    if (findMemberByPhone(phone, email)) {
+      return res.status(409).json({
+        verified: false,
+        message: "This mobile number is already registered with another email."
+      });
+    }
     member = {
       id: "U" + (++store.n.U),
       name: record.profile.name || email.split("@")[0],
       email,
-      phone: record.profile.phone,
+      phone,
       role: record.profile.role || "Student",
       status: "Pending",
       createdAt: Date.now()
@@ -274,8 +315,10 @@ app.get("/api/library", requireAuth, (req, res) => {
     ? store.members
     : store.members.filter((m) => String(m.email || "").toLowerCase() === email);
   const tx = isAdmin
-    ? store.tx
-    : store.tx.filter((t) => String(t.email || "").toLowerCase() === email);
+    ? store.tx.map((t) => Object.assign({}, t, { fine: calcFine(t) }))
+    : store.tx
+        .filter((t) => String(t.email || "").toLowerCase() === email)
+        .map((t) => Object.assign({}, t, { fine: calcFine(t) }));
 
   return res.json({
     books: store.books,
@@ -318,13 +361,31 @@ app.post("/api/sync", requireAuth, requireAdmin, (req, res) => {
   if (Array.isArray(incoming.books)) store.books = incoming.books;
   if (Array.isArray(incoming.members)) {
     const existingById = new Map(store.members.map((m) => [m.id, m]));
-    store.members = incoming.members.map((m) => {
+    const seenPhones = new Set();
+    const deduped = [];
+
+    for (const m of incoming.members) {
       const prev = existingById.get(m.id);
+      const email = String(m.email || prev?.email || "").trim().toLowerCase();
+      const phone = normalizePhone(m.phone || prev?.phone);
       const status = prev?.status === "Approved" || m.status === "Approved" ? "Approved" : "Pending";
-      return Object.assign({}, m, { status });
-    });
+
+      if (phone && seenPhones.has(phone)) {
+        const existingSameEmail = deduped.find((x) => x.email === email);
+        if (existingSameEmail) continue;
+        return res.status(409).json({
+          message: `Duplicate mobile number (${phone}) found. Each email must have a unique mobile number.`
+        });
+      }
+      if (phone) seenPhones.add(phone);
+
+      deduped.push(Object.assign({}, prev || {}, m, { email, phone, status }));
+    }
+    store.members = deduped;
   }
-  if (Array.isArray(incoming.tx)) store.tx = incoming.tx;
+  if (Array.isArray(incoming.tx)) {
+    store.tx = incoming.tx.map((t) => Object.assign({}, t, { fine: calcFine(t) }));
+  }
   if (incoming.n && typeof incoming.n === "object") {
     store.n = {
       B: Number(incoming.n.B) || store.n.B,
