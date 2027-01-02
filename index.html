@@ -5,68 +5,194 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Library Management System</title>
 <style>
+:root{
+  --bg:#f5f5f7;
+  --surface:#ffffff;
+  --surface-2:#f0f1f5;
+  --ink:#111318;
+  --muted:#6b7280;
+  --accent:#111318;
+  --accent-ink:#ffffff;
+  --gold:#f59e0b;
+  --green-bg:#dcfce7;
+  --green:#166534;
+  --amber-bg:#fef3c7;
+  --amber:#92400e;
+  --red-bg:#fee2e2;
+  --red:#b91c1c;
+  --line:#e5e7eb;
+}
+body.dark{
+  --bg:#0b0c10;
+  --surface:#14161d;
+  --surface-2:#1d202a;
+  --ink:#f3f4f6;
+  --muted:#9ca3af;
+  --accent:#f59e0b;
+  --accent-ink:#111318;
+  --line:#262a36;
+}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eef2f6;color:#1c2430}
-header{background:#0b2342;color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header h1{margin:0;font-size:1.2rem}
-.hdr-right{display:flex;align-items:center;gap:10px}
-.pill{background:rgba(255,255,255,.16);padding:5px 10px;border-radius:999px;font-size:.82rem}
-button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:#0b2342;color:#fff}
-button:disabled{opacity:.6;cursor:not-allowed}
-button.sec{background:#e2e8f0;color:#0f172a}
-button.small{padding:5px 10px;font-size:.82rem}
-button.del{background:#b91c1c}
-main{max-width:1120px;margin:20px auto;padding:0 16px}
-.role-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.tabs button{background:#cbd5e1;color:#0f172a}
-.tabs button[aria-selected=true]{background:#0b2342;color:#fff}
-.panel{background:#fff;border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(15,30,55,.06);margin-bottom:16px;overflow-x:auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
-input,select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
-table{width:100%;border-collapse:collapse;font-size:.9rem;table-layout:fixed}
-th,td{padding:9px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle;word-break:break-word}
-th{background:#f8fafc;font-weight:700;color:#0f172a;white-space:nowrap}
-#tab-members td:nth-child(4),#tab-members td:nth-child(5),#tab-members td:nth-child(6){white-space:nowrap}
-#tab-members th:nth-child(1),#tab-members td:nth-child(1){width:56px}
-#tab-members th:nth-child(4),#tab-members td:nth-child(4){width:118px}
-#tab-members th:nth-child(5),#tab-members td:nth-child(5){width:168px}
-#tab-members th:nth-child(6),#tab-members td:nth-child(6){width:155px}
-.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:.78rem;font-weight:600;margin-left:6px;white-space:nowrap}
-.badge.ok{background:#dcfce7;color:#166534}
-.badge.wait{background:#fef9c3;color:#854d0e}
+body{
+  margin:0;
+  font-family:system-ui,"Noto Sans Devanagari",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  min-height:100vh;
+  padding-bottom:84px;
+  transition:background .2s ease,color .2s ease;
+}
+.app-shell{
+  max-width:980px;
+  margin:0 auto;
+  padding:16px;
+}
+.top-header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:var(--surface);border:1px solid var(--line);border-radius:24px;
+  padding:14px 20px;box-shadow:0 10px 30px rgba(0,0,0,.05);
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-badge{
+  width:42px;height:42px;border-radius:14px;
+  background:var(--accent);color:var(--accent-ink);
+  display:grid;place-items:center;font-weight:900;font-size:1.1rem;
+}
+.brand h1{margin:0;font-size:1.12rem}
+.brand small{display:block;color:var(--muted);font-size:.78rem}
+.hdr-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip-info{
+  background:var(--surface-2);color:var(--ink);
+  padding:6px 12px;border-radius:999px;font-size:.8rem;font-weight:600;
+}
+button{
+  font:inherit;border:0;border-radius:14px;padding:9px 14px;
+  background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer;
+  transition:transform .12s ease,opacity .15s ease;
+}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:var(--surface-2);color:var(--ink)}
+button.small{padding:6px 10px;font-size:.8rem;border-radius:10px}
+button.del{background:var(--red);color:#fff}
+
+.kpi-strip{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;
+  margin:14px 0;
+}
+.kpi{
+  background:var(--surface);border:1px solid var(--line);border-radius:20px;
+  padding:14px 16px;
+}
+.kpi .k-lbl{font-size:.74rem;color:var(--muted);font-weight:700;text-transform:uppercase}
+.kpi .k-val{font-size:1.45rem;font-weight:900;margin-top:4px}
+
+.section-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:24px;
+  padding:20px;box-shadow:0 12px 30px rgba(0,0,0,.04);margin-bottom:16px;
+}
+.search-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+input,select{
+  width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:14px;
+  background:var(--surface-2);color:var(--ink);font:inherit;
+}
+.search-row input{flex:1;min-width:210px}
+.cat-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.cat-pill{
+  background:var(--surface-2);color:var(--muted);padding:7px 14px;
+  border-radius:999px;font-size:.82rem;font-weight:700;white-space:nowrap;
+}
+.cat-pill.active{background:var(--accent);color:var(--accent-ink)}
+
+.add-drawer{
+  background:var(--surface-2);border-radius:18px;padding:14px;margin-bottom:16px;
+}
+.add-drawer h3{margin:0 0 10px;font-size:.95rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px}
+
+.shelf-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:14px;
+}
+.cover-card{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:20px;
+  overflow:hidden;display:flex;flex-direction:column;
+}
+.cover-art{
+  height:148px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;
+  color:#fff;position:relative;
+}
+.cover-art .tag{
+  align-self:flex-start;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);
+  padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:700;
+}
+.cover-art .spine-title{font-weight:900;font-size:1rem;line-height:1.25;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+.cover-body{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;justify-content:space-between}
+.cover-author{font-size:.82rem;color:var(--muted)}
+.cover-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:800;margin-left:6px;white-space:nowrap}
+.badge.ok{background:var(--green-bg);color:var(--green)}
+.badge.wait{background:var(--amber-bg);color:var(--amber)}
+.badge.due{background:var(--red-bg);color:var(--red)}
 .act-wrap{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.msg{min-height:1.3em;margin:8px 0;font-size:.9rem;color:#b91c1c}
+
+.bottom-nav{
+  position:fixed;left:50%;bottom:14px;transform:translateX(-50%);
+  background:var(--surface);border:1px solid var(--line);border-radius:999px;
+  padding:6px 10px;display:flex;gap:6px;box-shadow:0 14px 36px rgba(0,0,0,.18);z-index:50;
+}
+.bottom-nav button{background:transparent;color:var(--muted);border-radius:999px;padding:9px 15px;font-size:.85rem}
+.bottom-nav button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+
+.toast{
+  position:fixed;left:50%;bottom:78px;transform:translateX(-50%) translateY(12px);
+  background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;
+  font-size:.86rem;font-weight:700;opacity:0;transition:all .2s ease;pointer-events:none;z-index:90;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.msg{min-height:1.2em;margin:0 0 10px;color:var(--red);font-weight:700;font-size:.88rem}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>
-  <h1>Library Management System</h1>
-  <div class="hdr-right">
-    <span id="userBadge" class="pill">Checking...</span>
-    <button id="logoutBtn" class="sec small" type="button">Logout</button>
-  </div>
-</header>
+<div class="app-shell">
+  <header class="top-header">
+    <div class="brand">
+      <div class="brand-badge">L</div>
+      <div>
+        <h1>Library</h1>
+        <small id="roleMeta">Checking session...</small>
+      </div>
+    </div>
+    <div class="hdr-actions">
+      <span id="userBadge" class="chip-info">...</span>
+      <button id="themeBtn" type="button" class="ghost small">Dark</button>
+      <button id="logoutBtn" type="button" class="ghost small">Logout</button>
+    </div>
+  </header>
 
-<main>
-  <div class="role-bar">
-    <span id="rolePill" class="pill" style="background:#0b2342;color:#fff">Student / Member</span>
-    <span id="roleMeta" class="pill" style="background:#dbeafe;color:#1e3a8a"></span>
-  </div>
-
-  <div id="adminTabs" class="tabs" role="tablist" hidden>
-    <button type="button" data-tab="books" aria-selected="true">Books</button>
-    <button type="button" data-tab="members" aria-selected="false">Members</button>
-    <button type="button" data-tab="issue" aria-selected="false">Issue / Return</button>
-  </div>
+  <section class="kpi-strip">
+    <div class="kpi"><div class="k-lbl">Books</div><div id="statBooks" class="k-val">0</div></div>
+    <div class="kpi"><div class="k-lbl">Available</div><div id="statCopies" class="k-val">0</div></div>
+    <div class="kpi"><div class="k-lbl">Approved</div><div id="statMembers" class="k-val">0</div></div>
+    <div class="kpi"><div class="k-lbl">Issued</div><div id="statLoans" class="k-val">0</div></div>
+    <div class="kpi"><div class="k-lbl">Total Fine</div><div id="statFine" class="k-val">₹0</div></div>
+  </section>
 
   <p id="statusMsg" class="msg" role="status"></p>
 
-  <section id="tab-books" class="panel">
-    <h2>Search books</h2>
-    <input id="bookSearch" type="search" placeholder="Search by title, author or category">
-    <div id="addBookBox" hidden style="margin-top:14px">
+  <section id="tab-books" class="section-card">
+    <div class="search-row">
+      <input id="bookSearch" type="search" placeholder="Search title, author, category...">
+      <button id="viewBtn" type="button" class="ghost small">Table</button>
+    </div>
+    <div id="catChips" class="cat-row"></div>
+
+    <div id="addBookBox" class="add-drawer" hidden>
       <h3>Add Book</h3>
       <div class="grid">
         <input id="bTitle" placeholder="Title">
@@ -74,55 +200,98 @@ th{background:#f8fafc;font-weight:700;color:#0f172a;white-space:nowrap}
         <input id="bCat" placeholder="Category">
         <input id="bQty" type="number" min="1" placeholder="Copies">
       </div>
-      <button id="addBookBtn" type="button">Add Book</button>
+      <button id="addBookBtn" type="button" class="small">+ Add to Shelf</button>
     </div>
-    <table style="margin-top:12px">
-      <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Available</th><th id="bookActTh" hidden>Action</th></tr></thead>
-      <tbody id="bookRows"></tbody>
-    </table>
+
+    <div id="shelfGrid" class="shelf-grid"></div>
+
+    <div id="tableBox" class="table-wrap" hidden style="margin-top:12px">
+      <table>
+        <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Available</th><th id="bookActTh" hidden>Action</th></tr></thead>
+        <tbody id="bookRows"></tbody>
+      </table>
+    </div>
   </section>
 
-  <section id="tab-members" class="panel" hidden>
-    <h2>Members</h2>
-    <table>
-      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role & Status</th><th>Action</th></tr></thead>
-      <tbody id="memberRows"></tbody>
-    </table>
+  <section id="tab-members" class="section-card" hidden>
+    <h2 style="margin:0 0 12px">Members</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role &amp; Status</th><th>Action</th></tr></thead>
+        <tbody id="memberRows"></tbody>
+      </table>
+    </div>
   </section>
 
-  <section id="tab-issue" class="panel" hidden>
-    <h2>Issue / Return</h2>
+  <section id="tab-issue" class="section-card" hidden>
+    <h2 style="margin:0 0 12px">Issue / Return</h2>
     <div class="grid">
       <select id="issueMember"></select>
       <select id="issueBook"></select>
       <button id="issueBtn" type="button">Issue Book</button>
     </div>
-    <table>
-      <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Fine</th><th>Status</th><th>Action</th></tr></thead>
-      <tbody id="txRows"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Fine</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="txRows"></tbody>
+      </table>
+    </div>
   </section>
 
-  <section id="studentLoansBox" class="panel">
-    <h2>My issued books</h2>
+  <section id="studentLoansBox" class="section-card">
+    <h2 style="margin:0 0 12px">My Issued Books</h2>
     <select id="myNameSelect"><option value="">Select your name</option></select>
-    <table style="margin-top:10px">
-      <thead><tr><th>Book</th><th>Issue date</th><th>Due date</th><th>Fine</th></tr></thead>
-      <tbody id="myLoanRows"></tbody>
-    </table>
+    <div class="table-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Book</th><th>Issue Date</th><th>Due Date</th><th>Fine</th></tr></thead>
+        <tbody id="myLoanRows"></tbody>
+      </table>
+    </div>
   </section>
-</main>
+</div>
+
+<nav id="bottomNav" class="bottom-nav" aria-label="Navigation" hidden>
+  <button type="button" data-tab="books" aria-selected="true">Books</button>
+  <button type="button" data-tab="members" aria-selected="false">Members</button>
+  <button type="button" data-tab="issue" aria-selected="false">Issue</button>
+</nav>
+
+<div id="toast" class="toast" role="status"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "library-data-v2";
 const FINE_PER_DAY = 5;
+const COVER_GRADS = [
+  "linear-gradient(135deg,#1e3a8a,#3b82f6)",
+  "linear-gradient(135deg,#7c2d12,#ea580c)",
+  "linear-gradient(135deg,#064e3b,#10b981)",
+  "linear-gradient(135deg,#4c1d95,#8b5cf6)",
+  "linear-gradient(135deg,#831843,#ec4899)",
+  "linear-gradient(135deg,#0f172a,#475569)"
+];
 
 let auth = { token: "", role: "student", email: "" };
 let data = { books: [], members: [], tx: [], n: { B: 0, U: 0, I: 0 } };
 let activeTab = "books";
+let selectedCat = "All";
+let tableMode = false;
 
-function say(text) { $("statusMsg").textContent = text || ""; }
+function coverGrad(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return COVER_GRADS[h % COVER_GRADS.length];
+}
+
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function say(t) { $("statusMsg").textContent = t || ""; }
 function openLoans() { return data.tx.filter((t) => !t.returned); }
 
 function calcFine(t) {
@@ -158,9 +327,7 @@ function put(id, rows) {
 }
 
 async function apiFetch(url, opts = {}) {
-  const headers = Object.assign({}, opts.headers || {}, {
-    Authorization: `Bearer ${auth.token}`
-  });
+  const headers = Object.assign({}, opts.headers || {}, { Authorization: `Bearer ${auth.token}` });
   const res = await fetch(url, Object.assign({}, opts, { headers }));
   if (res.status === 401) {
     sessionStorage.clear();
@@ -184,18 +351,44 @@ async function syncToServer() {
   } catch (_) {}
 }
 
-function save() {
+function save(msg = "") {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
   syncToServer();
   render();
+  if (msg) toast(msg);
+}
+
+function renderKPIs() {
+  const copies = data.books.reduce((s, b) => s + Number(b.available ?? b.qty ?? 0), 0);
+  const approved = data.members.filter((m) => m.status === "Approved").length;
+  const fine = data.tx.reduce((s, t) => s + calcFine(t), 0);
+  $("statBooks").textContent = data.books.length;
+  $("statCopies").textContent = copies;
+  $("statMembers").textContent = auth.role === "admin" ? approved : data.members.length;
+  $("statLoans").textContent = openLoans().length;
+  $("statFine").textContent = `₹${fine}`;
+}
+
+function renderCats() {
+  const cats = ["All", ...new Set(data.books.map((b) => (b.category || "General").trim()).filter(Boolean))];
+  if (!cats.includes(selectedCat)) selectedCat = "All";
+  const box = $("catChips");
+  box.innerHTML = "";
+  cats.forEach((c) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cat-pill" + (c === selectedCat ? " active" : "");
+    btn.textContent = c;
+    btn.onclick = () => { selectedCat = c; render(); };
+    box.appendChild(btn);
+  });
 }
 
 function render() {
   const isAdmin = auth.role === "admin";
   $("userBadge").textContent = auth.email;
-  $("rolePill").textContent = isAdmin ? "Librarian / Admin" : "Student / Member";
-  $("roleMeta").textContent = `Role: ${auth.role} (${auth.email})`;
-  $("adminTabs").hidden = !isAdmin;
+  $("roleMeta").textContent = isAdmin ? "Librarian / Admin" : "Student / Member";
+  $("bottomNav").hidden = !isAdmin;
   $("addBookBox").hidden = !isAdmin;
   $("bookActTh").hidden = !isAdmin;
   $("studentLoansBox").hidden = isAdmin;
@@ -204,89 +397,112 @@ function render() {
   $("tab-members").hidden = !isAdmin || activeTab !== "members";
   $("tab-issue").hidden = !isAdmin || activeTab !== "issue";
 
-  const q = $("bookSearch").value.trim().toLowerCase();
-  const filteredBooks = data.books.filter((b) =>
-    !q || [b.title, b.author, b.category].some((v) => String(v || "").toLowerCase().includes(q))
-  );
+  renderKPIs();
+  renderCats();
 
-  put("bookRows", filteredBooks.map((b) => {
-    let act = null;
-    if (isAdmin) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "small del";
-      btn.textContent = "Delete";
-      btn.onclick = () => {
-        data.books = data.books.filter((x) => x.id !== b.id);
-        save();
-      };
-      act = btn;
-    }
-    return row([b.title, b.author || "-", b.category || "-", b.available ?? b.qty ?? 0], act);
-  }));
+  const q = $("bookSearch").value.trim().toLowerCase();
+  const books = data.books.filter((b) => {
+    const catOk = selectedCat === "All" || (b.category || "General").trim() === selectedCat;
+    const qOk = !q || [b.title, b.author, b.category].some((v) => String(v || "").toLowerCase().includes(q));
+    return catOk && qOk;
+  });
+
+  $("shelfGrid").hidden = tableMode;
+  $("tableBox").hidden = !tableMode;
+  $("viewBtn").textContent = tableMode ? "Shelf" : "Table";
+
+  if (!tableMode) {
+    const grid = $("shelfGrid");
+    grid.innerHTML = "";
+    books.forEach((b) => {
+      const avail = b.available ?? b.qty ?? 0;
+      const card = document.createElement("div");
+      card.className = "cover-card";
+      card.innerHTML = `
+        <div class="cover-art" style="background:${coverGrad(b.title || b.id)}">
+          <span class="tag">${b.category || "General"}</span>
+          <div class="spine-title">${b.title}</div>
+        </div>
+        <div class="cover-body">
+          <div class="cover-author">${b.author || "-"}</div>
+          <div class="cover-foot">
+            <span class="badge ${avail > 0 ? "ok" : "due"}">${avail} left</span>
+          </div>
+        </div>
+      `;
+      if (isAdmin) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "small del";
+        del.textContent = "Delete";
+        del.onclick = () => {
+          data.books = data.books.filter((x) => x.id !== b.id);
+          save("Book deleted");
+        };
+        card.querySelector(".cover-foot").appendChild(del);
+      }
+      grid.appendChild(card);
+    });
+  } else {
+    put("bookRows", books.map((b) => {
+      let act = null;
+      if (isAdmin) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "small del";
+        btn.textContent = "Delete";
+        btn.onclick = () => {
+          data.books = data.books.filter((x) => x.id !== b.id);
+          save("Book deleted");
+        };
+        act = btn;
+      }
+      return row([b.title, b.author || "-", b.category || "-", b.available ?? b.qty ?? 0], act);
+    }));
+  }
 
   if (isAdmin) {
     put("memberRows", data.members.map((m) => {
       const status = m.status === "Approved" ? "Approved" : "Pending";
       const wrap = document.createElement("div");
       wrap.className = "act-wrap";
-
       if (status !== "Approved") {
-        const approveBtn = document.createElement("button");
-        approveBtn.type = "button";
-        approveBtn.className = "small";
-        approveBtn.textContent = "Approve";
-        approveBtn.onclick = async () => {
-          approveBtn.disabled = true;
+        const appBtn = document.createElement("button");
+        appBtn.type = "button";
+        appBtn.className = "small";
+        appBtn.textContent = "Approve";
+        appBtn.onclick = async () => {
+          appBtn.disabled = true;
           const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}/status`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status: "Approved" })
           });
-          if (res.ok) {
-            m.status = "Approved";
-            say("");
-            save();
-          } else {
-            approveBtn.disabled = false;
-            const err = await res.json().catch(() => ({}));
-            say(err.message || "Approve failed.");
-          }
+          if (res.ok) { m.status = "Approved"; say(""); save(`${m.name} approved`); }
+          else { appBtn.disabled = false; }
         };
-        wrap.appendChild(approveBtn);
+        wrap.appendChild(appBtn);
       }
-
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "small del";
       delBtn.textContent = "Remove";
       delBtn.onclick = async () => {
-        if (openLoans().some((t) => t.member === m.id)) {
-          return say("This member has a book. Return it before removing.");
-        }
+        if (openLoans().some((t) => t.member === m.id)) return say("Return book before removing.");
         delBtn.disabled = true;
-        const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}`, {
-          method: "DELETE"
-        });
-        if (res.ok) {
-          data.members = data.members.filter((x) => x.id !== m.id);
-          say("");
-          save();
-        } else {
-          delBtn.disabled = false;
-        }
+        const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}`, { method: "DELETE" });
+        if (res.ok) { data.members = data.members.filter((x) => x.id !== m.id); say(""); save("Removed"); }
+        else { delBtn.disabled = false; }
       };
-
       wrap.appendChild(delBtn);
 
-      const statusSpan = document.createElement("span");
-      statusSpan.className = status === "Approved" ? "badge ok" : "badge wait";
-      statusSpan.textContent = status;
-
-      const roleCell = document.createElement("td");
-      roleCell.style.whiteSpace = "nowrap";
-      roleCell.textContent = m.role || "Student";
-      roleCell.appendChild(statusSpan);
+      const badge = document.createElement("span");
+      badge.className = "badge " + (status === "Approved" ? "ok" : "wait");
+      badge.textContent = status;
+      const roleTd = document.createElement("td");
+      roleTd.style.whiteSpace = "nowrap";
+      roleTd.textContent = m.role || "Student";
+      roleTd.appendChild(badge);
 
       const tr = document.createElement("tr");
       [m.id, m.name, m.email, m.phone].forEach((c) => {
@@ -294,22 +510,20 @@ function render() {
         td.textContent = c ?? "";
         tr.appendChild(td);
       });
-      tr.appendChild(roleCell);
+      tr.appendChild(roleTd);
       const actTd = document.createElement("td");
       actTd.appendChild(wrap);
       tr.appendChild(actTd);
       return tr;
     }));
 
-    const approvedMembers = data.members.filter((m) => m.status === "Approved");
-    $("issueMember").innerHTML = approvedMembers.length
-      ? approvedMembers.map((m) => `<option value="${m.id}">${m.name} (${m.email})</option>`).join("")
+    const approved = data.members.filter((m) => m.status === "Approved");
+    $("issueMember").innerHTML = approved.length
+      ? approved.map((m) => `<option value="${m.id}">${m.name} (${m.email})</option>`).join("")
       : `<option value="">No approved members</option>`;
-
     $("issueBook").innerHTML = data.books
       .filter((b) => (b.available ?? b.qty ?? 0) > 0)
-      .map((b) => `<option value="${b.id}">${b.title}</option>`)
-      .join("");
+      .map((b) => `<option value="${b.id}">${b.title}</option>`).join("");
 
     put("txRows", data.tx.map((t) => {
       const m = data.members.find((x) => x.id === t.member);
@@ -324,43 +538,37 @@ function render() {
         t.returned = true;
         t.fine = calcFine(t);
         if (b) b.available = (b.available ?? 0) + 1;
-        save();
+        save("Book returned");
       };
-      return row(
-        [m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, `₹${fine}`, t.returned ? "Returned" : "Issued"],
-        btn
-      );
+      return row([m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, `₹${fine}`, t.returned ? "Returned" : "Issued"], btn);
     }));
   } else {
-    const myMembers = data.members.filter((m) => String(m.email || "").toLowerCase() === auth.email);
+    const mine = data.members.filter((m) => String(m.email || "").toLowerCase() === auth.email);
     const sel = $("myNameSelect");
     const prev = sel.value;
-    sel.innerHTML = `<option value="">Select your name</option>` + myMembers
-      .map((m) => `<option value="${m.id}">${m.name}</option>`)
-      .join("");
-    if (myMembers.some((m) => m.id === prev)) sel.value = prev;
-    else if (myMembers.length === 1) sel.value = myMembers[0].id;
-
-    const myLoans = data.tx.filter((t) =>
-      String(t.email || "").toLowerCase() === auth.email || (sel.value && t.member === sel.value)
-    );
-    put("myLoanRows", myLoans.map((t) => {
+    sel.innerHTML = `<option value="">Select your name</option>` + mine.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+    if (mine.some((m) => m.id === prev)) sel.value = prev;
+    else if (mine.length === 1) sel.value = mine[0].id;
+    const loans = data.tx.filter((t) => String(t.email || "").toLowerCase() === auth.email || (sel.value && t.member === sel.value));
+    put("myLoanRows", loans.map((t) => {
       const b = data.books.find((x) => x.id === t.book);
       return row([b ? b.title : t.book, t.issueDate, t.dueDate, `₹${calcFine(t)}`], null);
     }));
   }
 }
 
-$("adminTabs").addEventListener("click", (e) => {
+$("themeBtn").onclick = () => {
+  document.body.classList.toggle("dark");
+  $("themeBtn").textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+};
+$("viewBtn").onclick = () => { tableMode = !tableMode; render(); };
+$("bottomNav").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-tab]");
   if (!btn) return;
   activeTab = btn.dataset.tab;
-  $("adminTabs").querySelectorAll("button").forEach((b) => {
-    b.setAttribute("aria-selected", String(b === btn));
-  });
+  $("bottomNav").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
   render();
 });
-
 $("bookSearch").oninput = render;
 $("myNameSelect").onchange = render;
 
@@ -368,40 +576,22 @@ $("addBookBtn").onclick = () => {
   const title = $("bTitle").value.trim();
   const qty = Math.max(1, Number($("bQty").value) || 1);
   if (!title) return say("Enter book title.");
-  data.books.push({
-    id: "B" + (++data.n.B),
-    title,
-    author: $("bAuthor").value.trim() || "-",
-    category: $("bCat").value.trim() || "General",
-    qty,
-    available: qty
-  });
+  data.books.push({ id: "B" + (++data.n.B), title, author: $("bAuthor").value.trim() || "-", category: $("bCat").value.trim() || "General", qty, available: qty });
   $("bTitle").value = $("bAuthor").value = $("bCat").value = $("bQty").value = "";
   say("");
-  save();
+  save("Book added");
 };
 
 $("issueBtn").onclick = () => {
-  const memberId = $("issueMember").value;
-  const bookId = $("issueBook").value;
-  const member = data.members.find((m) => m.id === memberId && m.status === "Approved");
-  const book = data.books.find((b) => b.id === bookId);
+  const member = data.members.find((m) => m.id === $("issueMember").value && m.status === "Approved");
+  const book = data.books.find((b) => b.id === $("issueBook").value);
   if (!member || !book || (book.available ?? 0) <= 0) return say("Select an approved member and available book.");
   book.available -= 1;
   const today = new Date();
   const due = new Date(today.getTime() + 14 * 86400000);
-  data.tx.push({
-    id: "I" + (++data.n.I),
-    member: member.id,
-    email: member.email,
-    book: book.id,
-    issueDate: today.toISOString().slice(0, 10),
-    dueDate: due.toISOString().slice(0, 10),
-    returned: false,
-    fine: 0
-  });
+  data.tx.push({ id: "I" + (++data.n.I), member: member.id, email: member.email, book: book.id, issueDate: today.toISOString().slice(0, 10), dueDate: due.toISOString().slice(0, 10), returned: false, fine: 0 });
   say("");
-  save();
+  save("Book issued");
 };
 
 $("logoutBtn").onclick = async () => {
@@ -413,17 +603,12 @@ $("logoutBtn").onclick = async () => {
 (async function init() {
   const token = sessionStorage.getItem("authToken") || "";
   if (!token) return window.location.replace("/login.html");
-
   auth.token = token;
   const meRes = await apiFetch("/api/me");
-  if (!meRes.ok) {
-    sessionStorage.clear();
-    return window.location.replace("/login.html");
-  }
+  if (!meRes.ok) { sessionStorage.clear(); return window.location.replace("/login.html"); }
   const me = await meRes.json();
   auth.email = String(me.email || "").toLowerCase();
   auth.role = me.role === "admin" ? "admin" : "student";
-
   const libRes = await apiFetch("/api/library");
   if (libRes.ok) {
     const lib = await libRes.json();
