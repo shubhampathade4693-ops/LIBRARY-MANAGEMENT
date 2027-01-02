@@ -12,19 +12,25 @@ header h1{margin:0;font-size:1.2rem}
 .hdr-right{display:flex;align-items:center;gap:10px}
 .pill{background:rgba(255,255,255,.16);padding:5px 10px;border-radius:999px;font-size:.82rem}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:#0b2342;color:#fff}
+button:disabled{opacity:.6;cursor:not-allowed}
 button.sec{background:#e2e8f0;color:#0f172a}
-button.small{padding:5px 9px;font-size:.82rem}
+button.small{padding:5px 10px;font-size:.82rem}
 button.del{background:#b91c1c}
-main{max-width:1040px;margin:20px auto;padding:0 16px}
+main{max-width:1080px;margin:20px auto;padding:0 16px}
 .role-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .tabs button{background:#cbd5e1;color:#0f172a}
 .tabs button[aria-selected=true]{background:#0b2342;color:#fff}
-.panel{background:#fff;border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(15,30,55,.06);margin-bottom:16px}
+.panel{background:#fff;border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(15,30,55,.06);margin-bottom:16px;overflow-x:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
 input,select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
 table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{padding:9px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
+th,td{padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+th{background:#f8fafc;font-weight:700;color:#0f172a;white-space:nowrap}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:.78rem;font-weight:600;margin-left:6px;white-space:nowrap}
+.badge.ok{background:#dcfce7;color:#166534}
+.badge.wait{background:#fef9c3;color:#854d0e}
+.act-wrap{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .msg{min-height:1.3em;margin:8px 0;font-size:.9rem;color:#b91c1c}
 [hidden]{display:none!important}
 </style>
@@ -200,35 +206,44 @@ function render() {
 
   if (isAdmin) {
     put("memberRows", data.members.map((m) => {
-      const status = m.status || "Pending";
+      const status = m.status === "Approved" ? "Approved" : "Pending";
       const wrap = document.createElement("div");
+      wrap.className = "act-wrap";
 
-      const approveBtn = document.createElement("button");
-      approveBtn.type = "button";
-      approveBtn.className = "small";
-      approveBtn.textContent = status === "Approved" ? "Approved" : "Approve";
-      approveBtn.onclick = async () => {
-        const nextStatus = status === "Approved" ? "Pending" : "Approved";
-        const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}/status`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: nextStatus })
-        });
-        if (res.ok) {
-          m.status = nextStatus;
-          save();
-        }
-      };
+      if (status !== "Approved") {
+        const approveBtn = document.createElement("button");
+        approveBtn.type = "button";
+        approveBtn.className = "small";
+        approveBtn.textContent = "Approve";
+        approveBtn.onclick = async () => {
+          approveBtn.disabled = true;
+          const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "Approved" })
+          });
+          if (res.ok) {
+            m.status = "Approved";
+            say("");
+            save();
+          } else {
+            approveBtn.disabled = false;
+            const err = await res.json().catch(() => ({}));
+            say(err.message || "Approve failed.");
+          }
+        };
+        wrap.appendChild(approveBtn);
+      }
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "small del";
-      delBtn.style.marginLeft = "6px";
       delBtn.textContent = "Remove";
       delBtn.onclick = async () => {
         if (openLoans().some((t) => t.member === m.id)) {
           return say("This member has a book. Return it before removing.");
         }
+        delBtn.disabled = true;
         const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}`, {
           method: "DELETE"
         });
@@ -236,11 +251,33 @@ function render() {
           data.members = data.members.filter((x) => x.id !== m.id);
           say("");
           save();
+        } else {
+          delBtn.disabled = false;
         }
       };
 
-      wrap.append(approveBtn, delBtn);
-      return row([m.id, m.name, m.email, m.phone, `${m.role} (${status})`], wrap);
+      wrap.appendChild(delBtn);
+
+      const statusSpan = document.createElement("span");
+      statusSpan.className = status === "Approved" ? "badge ok" : "badge wait";
+      statusSpan.textContent = status;
+
+      const roleCell = document.createElement("td");
+      roleCell.style.whiteSpace = "nowrap";
+      roleCell.textContent = m.role || "Student";
+      roleCell.appendChild(statusSpan);
+
+      const tr = document.createElement("tr");
+      [m.id, m.name, m.email, m.phone].forEach((c) => {
+        const td = document.createElement("td");
+        td.textContent = c ?? "";
+        tr.appendChild(td);
+      });
+      tr.appendChild(roleCell);
+      const actTd = document.createElement("td");
+      actTd.appendChild(wrap);
+      tr.appendChild(actTd);
+      return tr;
     }));
 
     $("issueMember").innerHTML = data.members
