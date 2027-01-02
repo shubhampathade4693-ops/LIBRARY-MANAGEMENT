@@ -16,7 +16,7 @@ button:disabled{opacity:.6;cursor:not-allowed}
 button.sec{background:#e2e8f0;color:#0f172a}
 button.small{padding:5px 10px;font-size:.82rem}
 button.del{background:#b91c1c}
-main{max-width:1080px;margin:20px auto;padding:0 16px}
+main{max-width:1120px;margin:20px auto;padding:0 16px}
 .role-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .tabs button{background:#cbd5e1;color:#0f172a}
@@ -24,9 +24,14 @@ main{max-width:1080px;margin:20px auto;padding:0 16px}
 .panel{background:#fff;border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(15,30,55,.06);margin-bottom:16px;overflow-x:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
 input,select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
-table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:.9rem;table-layout:fixed}
+th,td{padding:9px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle;word-break:break-word}
 th{background:#f8fafc;font-weight:700;color:#0f172a;white-space:nowrap}
+#tab-members td:nth-child(4),#tab-members td:nth-child(5),#tab-members td:nth-child(6){white-space:nowrap}
+#tab-members th:nth-child(1),#tab-members td:nth-child(1){width:56px}
+#tab-members th:nth-child(4),#tab-members td:nth-child(4){width:118px}
+#tab-members th:nth-child(5),#tab-members td:nth-child(5){width:168px}
+#tab-members th:nth-child(6),#tab-members td:nth-child(6){width:155px}
 .badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:.78rem;font-weight:600;margin-left:6px;white-space:nowrap}
 .badge.ok{background:#dcfce7;color:#166534}
 .badge.wait{background:#fef9c3;color:#854d0e}
@@ -93,7 +98,7 @@ th{background:#f8fafc;font-weight:700;color:#0f172a;white-space:nowrap}
       <button id="issueBtn" type="button">Issue Book</button>
     </div>
     <table>
-      <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Status</th><th>Action</th></tr></thead>
+      <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Fine</th><th>Status</th><th>Action</th></tr></thead>
       <tbody id="txRows"></tbody>
     </table>
   </section>
@@ -111,6 +116,7 @@ th{background:#f8fafc;font-weight:700;color:#0f172a;white-space:nowrap}
 <script>
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "library-data-v2";
+const FINE_PER_DAY = 5;
 
 let auth = { token: "", role: "student", email: "" };
 let data = { books: [], members: [], tx: [], n: { B: 0, U: 0, I: 0 } };
@@ -118,6 +124,17 @@ let activeTab = "books";
 
 function say(text) { $("statusMsg").textContent = text || ""; }
 function openLoans() { return data.tx.filter((t) => !t.returned); }
+
+function calcFine(t) {
+  if (t.returned && typeof t.fine === "number") return t.fine;
+  if (!t.dueDate) return 0;
+  const due = new Date(`${t.dueDate}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return 0;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.floor((today - due) / 86400000);
+  return days > 0 ? days * FINE_PER_DAY : 0;
+}
 
 function row(cells, actionEl) {
   const tr = document.createElement("tr");
@@ -155,11 +172,15 @@ async function apiFetch(url, opts = {}) {
 async function syncToServer() {
   if (auth.role !== "admin") return;
   try {
-    await apiFetch("/api/sync", {
+    const res = await apiFetch("/api/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      if (err.message) say(err.message);
+    }
   } catch (_) {}
 }
 
@@ -280,9 +301,11 @@ function render() {
       return tr;
     }));
 
-    $("issueMember").innerHTML = data.members
-      .map((m) => `<option value="${m.id}">${m.name} (${m.email})</option>`)
-      .join("");
+    const approvedMembers = data.members.filter((m) => m.status === "Approved");
+    $("issueMember").innerHTML = approvedMembers.length
+      ? approvedMembers.map((m) => `<option value="${m.id}">${m.name} (${m.email})</option>`).join("")
+      : `<option value="">No approved members</option>`;
+
     $("issueBook").innerHTML = data.books
       .filter((b) => (b.available ?? b.qty ?? 0) > 0)
       .map((b) => `<option value="${b.id}">${b.title}</option>`)
@@ -291,6 +314,7 @@ function render() {
     put("txRows", data.tx.map((t) => {
       const m = data.members.find((x) => x.id === t.member);
       const b = data.books.find((x) => x.id === t.book);
+      const fine = calcFine(t);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "small";
@@ -298,10 +322,14 @@ function render() {
       btn.disabled = Boolean(t.returned);
       btn.onclick = () => {
         t.returned = true;
+        t.fine = calcFine(t);
         if (b) b.available = (b.available ?? 0) + 1;
         save();
       };
-      return row([m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, t.returned ? "Returned" : "Issued"], btn);
+      return row(
+        [m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, `₹${fine}`, t.returned ? "Returned" : "Issued"],
+        btn
+      );
     }));
   } else {
     const myMembers = data.members.filter((m) => String(m.email || "").toLowerCase() === auth.email);
@@ -318,7 +346,7 @@ function render() {
     );
     put("myLoanRows", myLoans.map((t) => {
       const b = data.books.find((x) => x.id === t.book);
-      return row([b ? b.title : t.book, t.issueDate, t.dueDate, t.fine || 0], null);
+      return row([b ? b.title : t.book, t.issueDate, t.dueDate, `₹${calcFine(t)}`], null);
     }));
   }
 }
@@ -356,9 +384,9 @@ $("addBookBtn").onclick = () => {
 $("issueBtn").onclick = () => {
   const memberId = $("issueMember").value;
   const bookId = $("issueBook").value;
-  const member = data.members.find((m) => m.id === memberId);
+  const member = data.members.find((m) => m.id === memberId && m.status === "Approved");
   const book = data.books.find((b) => b.id === bookId);
-  if (!member || !book || (book.available ?? 0) <= 0) return say("Select valid member and book.");
+  if (!member || !book || (book.available ?? 0) <= 0) return say("Select an approved member and available book.");
   book.available -= 1;
   const today = new Date();
   const due = new Date(today.getTime() + 14 * 86400000);
