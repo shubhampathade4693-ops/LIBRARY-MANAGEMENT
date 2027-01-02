@@ -40,7 +40,7 @@ input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
       <label for="nameInput">Full Name</label>
       <input id="nameInput" type="text" placeholder="Enter Full Name">
       <label for="phoneInput">Phone Number</label>
-      <input id="phoneInput" type="tel" placeholder="Enter Phone Number">
+      <input id="phoneInput" type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit Phone Number">
       <label for="roleInput">Member Type</label>
       <select id="roleInput">
         <option value="Student">Student</option>
@@ -53,7 +53,7 @@ input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
 
     <div id="otpBox" hidden>
       <label for="otpInput">Enter OTP</label>
-      <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP">
+      <input id="otpInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP">
     </div>
 
     <button id="submitBtn" class="primary" type="submit">Send OTP</button>
@@ -80,6 +80,7 @@ function resetOtp() {
   otpSent = false;
   $("otpBox").hidden = true;
   $("otpInput").value = "";
+  $("otpInput").required = false;
   $("submitBtn").textContent = mode === "register" ? "Create Account & Send OTP" : "Send OTP";
 }
 
@@ -97,7 +98,10 @@ function syncUI() {
 
   $("modeLogin").setAttribute("aria-pressed", String(mode === "login"));
   $("modeRegister").setAttribute("aria-pressed", String(mode === "register"));
-  $("registerFields").hidden = mode !== "register" || isAdmin;
+  const needsRegister = mode === "register" && !isAdmin;
+  $("registerFields").hidden = !needsRegister;
+  $("nameInput").required = needsRegister;
+  $("phoneInput").required = needsRegister;
   $("emailLabel").textContent = isAdmin ? "Admin Email Address" : "Student Email Address";
   resetOtp();
   setMsg("");
@@ -115,11 +119,16 @@ $("authForm").onsubmit = async (e) => {
 
   if (!otpSent) {
     const payload = { email, loginType, mode };
-    if (mode === "register") {
+    if (mode === "register" && loginType === "student") {
+      const phone = $("phoneInput").value.trim();
+      if (!/^[6-9][0-9]{9}$/.test(phone)) {
+        return setMsg("Enter a valid 10-digit phone number.");
+      }
       payload.name = $("nameInput").value.trim();
-      payload.phone = $("phoneInput").value.trim();
+      payload.phone = phone;
       payload.role = $("roleInput").value;
     }
+
     const res = await fetch("/send-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -129,9 +138,14 @@ $("authForm").onsubmit = async (e) => {
     if (!res.ok) return setMsg(data.message || `Error ${res.status}`);
     otpSent = true;
     $("otpBox").hidden = false;
+    $("otpInput").required = true;
     $("submitBtn").textContent = "Verify OTP";
     setMsg(data.message || "OTP sent.", true);
     return;
+  }
+
+  if (!/^[0-9]{6}$/.test(otp)) {
+    return setMsg("Enter a valid 6-digit OTP.");
   }
 
   const res = await fetch("/verify-otp", {
@@ -140,7 +154,7 @@ $("authForm").onsubmit = async (e) => {
     body: JSON.stringify({ email, otp, loginType, mode })
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.verified) {
+  if (!res.ok || !data.verified || !data.token) {
     return setMsg(data.message || `Error ${res.status}`);
   }
 
