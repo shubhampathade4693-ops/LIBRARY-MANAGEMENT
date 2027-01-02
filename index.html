@@ -43,7 +43,7 @@ body{
   padding-bottom:96px;
   transition:background .2s ease,color .2s ease;
 }
-.shell{max-width:1080px;margin:0 auto;padding:16px}
+.shell{max-width:1040px;margin:0 auto;padding:16px}
 
 .top-header{
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
@@ -111,10 +111,7 @@ body.dark .featured{background:linear-gradient(135deg,#241f19 0%,#1b1815 100%)}
 .feat-card img{width:100%;height:100%;object-fit:cover;display:block}
 
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}
-.kpi{
-  background:var(--surface);border:1px solid var(--line);border-radius:20px;
-  padding:12px 14px;
-}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px 14px}
 .kpi .lbl{font-size:.72rem;color:var(--muted);font-weight:800;text-transform:uppercase}
 .kpi .val{font-size:1.35rem;font-weight:900;margin-top:3px;color:var(--accent-2)}
 
@@ -129,7 +126,7 @@ body.dark .featured{background:linear-gradient(135deg,#241f19 0%,#1b1815 100%)}
 }
 .chip.active{background:var(--accent);color:#fff}
 
-.add-box{background:var(--surface-2);border-radius:20px;padding:16px;margin-bottom:16px}
+.add-box{background:var(--surface-2);border-radius:20px;padding:16px;margin-bottom:18px}
 .add-box h3{margin:0 0 10px;font-size:.98rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:10px}
 input,select{
@@ -137,37 +134,66 @@ input,select{
   background:var(--surface);color:var(--ink);font:inherit;
 }
 
-.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:16px}
+/* Instagram-style Book Listing */
+.shelf{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(275px,1fr));
+  gap:18px;
+}
+@media (max-width:600px){.shelf{grid-template-columns:repeat(2,1fr);gap:12px}}
 .book{
-  background:var(--bg);border:1px solid var(--line);border-radius:22px;
-  padding:10px;display:flex;flex-direction:column;cursor:pointer;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  cursor:pointer;
+  box-shadow:0 10px 24px rgba(30,27,24,.05);
   transition:transform .16s ease,box-shadow .16s ease;
 }
-.book:hover{transform:translateY(-4px);box-shadow:0 16px 28px rgba(30,27,24,.1)}
+.book:hover{transform:translateY(-4px);box-shadow:0 18px 32px rgba(30,27,24,.11)}
 .cover-box{
-  height:235px;position:relative;border-radius:16px;overflow:hidden;
-  background:var(--surface-2);display:flex;align-items:center;justify-content:center;
+  height:270px;
+  position:relative;
+  border-radius:18px;
+  overflow:hidden;
+  background:var(--surface-2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:inset 0 0 0 1px rgba(30,27,24,.06);
 }
+@media (max-width:600px){.cover-box{height:195px;border-radius:14px}}
 .cover-box img{width:100%;height:100%;object-fit:cover;display:block}
 .cover-fallback{
-  width:100%;height:100%;padding:14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;
+  width:100%;height:100%;padding:16px;
+  display:flex;flex-direction:column;justify-content:space-between;color:#fff;
 }
-.cover-fallback .big{font-size:1.05rem;font-weight:900;line-height:1.25}
+.cover-fallback .big{font-size:1.1rem;font-weight:900;line-height:1.25}
 .top-mini{
-  position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:6px;z-index:2;
+  position:absolute;top:10px;left:10px;right:10px;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;z-index:2;
 }
-.mini-tag{
-  background:rgba(255,255,255,.92);color:#1e1b18;padding:3px 8px;border-radius:999px;
-  font-size:.68rem;font-weight:800;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+.read-tag{
+  background:rgba(255,255,255,.94);color:#1e1b18;
+  padding:4px 9px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.03em;
+  box-shadow:0 4px 10px rgba(0,0,0,.1);
 }
 .rate-tag{
-  background:rgba(30,27,24,.78);color:#fde68a;padding:3px 8px;border-radius:999px;
-  font-size:.68rem;font-weight:800;white-space:nowrap;
+  background:rgba(255,255,255,.92);color:#b45309;
+  padding:4px 8px;border-radius:999px;font-size:.68rem;font-weight:800;
 }
-.book-body{padding:10px 4px 2px;display:flex;flex-direction:column;gap:4px;flex:1;justify-content:space-between}
-.book-title{font-weight:800;font-size:.96rem;line-height:1.25}
-.book-author{font-size:.8rem;color:var(--muted)}
-.book-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px}
+.cat-strip{
+  font-size:.73rem;font-weight:700;color:var(--accent-2);
+  margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.book-body{padding:4px 2px 2px;display:flex;flex-direction:column;gap:4px;flex:1;justify-content:space-between}
+.book-title{font-weight:800;font-size:1rem;line-height:1.25}
+.book-author{font-size:.82rem;color:var(--muted)}
+.book-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;
+}
 .book-foot .meta-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .book-foot button{white-space:nowrap;flex-shrink:0}
 
@@ -415,8 +441,7 @@ async function resolveCover(b) {
     const gb = await googleBooksCover(`isbn:${isbn}`);
     if (gb) { coverCache.set(key, gb); return gb; }
     const olIsbn = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
-    coverCache.set(key, olIsbn);
-    return olIsbn;
+    coverCache.set(key, olIsbn); return olIsbn;
   }
   const title = (b.title || "").trim();
   const author = (b.author || "").trim();
@@ -428,8 +453,7 @@ async function resolveCover(b) {
     if (gb) { coverCache.set(key, gb); return gb; }
   }
   const olTitle = `https://covers.openlibrary.org/b/title/${encodeURIComponent(alias ? alias[1] : title)}-L.jpg?default=false`;
-  coverCache.set(key, olTitle);
-  return olTitle;
+  coverCache.set(key, olTitle); return olTitle;
 }
 
 function toast(text) {
@@ -495,16 +519,14 @@ async function openBookModal(b, avail) {
 
 function renderFeatured() {
   const top = data.books.slice(0, 2);
-  const box = $("featCovers");
-  box.innerHTML = "";
+  const box = $("featCovers"); box.innerHTML = "";
   if (top[0]) {
     $("featTitle").textContent = top[0].title;
     $("featSub").textContent = `${top[0].author || "Classic"} · ${top[0].language || detectLanguage(top[0].title, top[0].author)}`;
     $("featOpenBtn").onclick = () => openBookModal(top[0], top[0].available ?? top[0].qty ?? 0);
   }
   top.forEach((b) => {
-    const card = document.createElement("div");
-    card.className = "feat-card";
+    const card = document.createElement("div"); card.className = "feat-card";
     card.onclick = () => openBookModal(b, b.available ?? b.qty ?? 0);
     resolveCover(b).then((url) => {
       if (!url || !card.isConnected) return;
@@ -552,9 +574,7 @@ function render() {
   $("tab-members").hidden = !isAdmin || activeTab !== "members";
   $("tab-issue").hidden = !isAdmin || activeTab !== "issue";
 
-  renderFeatured();
-  renderKPIs();
-  renderCats();
+  renderFeatured(); renderKPIs(); renderCats();
 
   const q = $("bookSearch").value.trim().toLowerCase();
   const langSel = $("langFilter").value;
@@ -579,11 +599,11 @@ function render() {
       card.onclick = () => openBookModal(b, avail);
 
       const coverBox = document.createElement("div"); coverBox.className = "cover-box";
-      coverBox.innerHTML = `<div class="top-mini"><span class="mini-tag">${b.category || "General"}</span><span class="rate-tag">★ 4.9</span></div>`;
+      coverBox.innerHTML = `<div class="top-mini"><span class="read-tag">READ NOW</span><span class="rate-tag">★ 4.9</span></div>`;
 
       const fallback = document.createElement("div"); fallback.className = "cover-fallback";
       fallback.style.background = gradFor(b.title || b.id);
-      fallback.innerHTML = `<span style="margin-top:26px;font-size:.75rem;opacity:.9">${b.author || "Book"}</span><span class="big">${b.title}</span><span style="font-size:.72rem;opacity:.85">${lang}</span>`;
+      fallback.innerHTML = `<span style="margin-top:30px;font-size:.75rem;opacity:.9">${b.author || "Book"}</span><span class="big">${b.title}</span><span style="font-size:.72rem;opacity:.85">${lang}</span>`;
       coverBox.appendChild(fallback);
 
       resolveCover(b).then((url) => {
@@ -594,8 +614,18 @@ function render() {
       });
 
       const body = document.createElement("div"); body.className = "book-body";
-      body.innerHTML = `<div><div class="book-title">${b.title}</div><div class="book-author">${b.author || "-"}</div></div>
-        <div class="book-foot"><div class="meta-badges"><span class="badge ${avail > 0 ? "ok" : "due"}">${avail} left</span><span class="badge wait">${lang}</span></div></div>`;
+      body.innerHTML = `
+        <div>
+          <div class="cat-strip">${b.category || "General"}</div>
+          <div class="book-title">${b.title}</div>
+          <div class="book-author">by ${b.author || "-"}</div>
+        </div>
+        <div class="book-foot">
+          <div class="meta-badges">
+            <span class="badge ${avail > 0 ? "ok" : "due"}">${avail} left</span>
+            <span class="badge wait">${lang}</span>
+          </div>
+        </div>`;
       if (isAdmin) {
         const del = document.createElement("button"); del.type = "button"; del.className = "small del"; del.textContent = "Remove Book";
         del.onclick = (e) => { e.stopPropagation(); removeBook(b); };
@@ -717,10 +747,24 @@ $("logoutBtn").onclick = async () => { try { await apiFetch("/api/logout", { met
   if (!meRes.ok) { sessionStorage.clear(); return window.location.replace("/login.html"); }
   const me = await meRes.json();
   auth.email = String(me.email || "").toLowerCase(); auth.role = me.role === "admin" ? "admin" : "student";
+
+  try {
+    const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (cached && Array.isArray(cached.books) && cached.books.length) data = cached;
+  } catch (_) {}
+
   const libRes = await apiFetch("/api/library");
   if (libRes.ok) {
     const lib = await libRes.json();
-    data = { books: Array.isArray(lib.books) ? lib.books : [], members: Array.isArray(lib.members) ? lib.members : [], tx: Array.isArray(lib.tx) ? lib.tx : [], n: lib.n || { B: 0, U: 0, I: 0 } };
+    const hasServerBooks = Array.isArray(lib.books) && lib.books.length > 0;
+    if (hasServerBooks || !data.books.length) {
+      data = {
+        books: Array.isArray(lib.books) ? lib.books : [],
+        members: Array.isArray(lib.members) ? lib.members : [],
+        tx: Array.isArray(lib.tx) ? lib.tx : [],
+        n: lib.n || { B: 0, U: 0, I: 0 }
+      };
+    }
   }
   render();
 })();
