@@ -1,5 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
 
 const app = express();
@@ -16,6 +17,40 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "shubhampathade4693@gmail.com"
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
 
+const DATA_DIR = path.join(__dirname, "data");
+const DATA_FILE = path.join(DATA_DIR, "library.json");
+
+function loadStore() {
+  const fallback = {
+    members: [],
+    books: [],
+    tx: [],
+    n: { B: 0, U: 0, I: 0 }
+  };
+  try {
+    if (!fs.existsSync(DATA_FILE)) return fallback;
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    return {
+      members: Array.isArray(raw.members) ? raw.members : [],
+      books: Array.isArray(raw.books) ? raw.books : [],
+      tx: Array.isArray(raw.tx) ? raw.tx : [],
+      n: {
+        B: Number(raw.n?.B) || 0,
+        U: Number(raw.n?.U) || 0,
+        I: Number(raw.n?.I) || 0
+      }
+    };
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function saveStore(store) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2), "utf8");
+}
+
+const store = loadStore();
 const otpStore = new Map();
 const sessionStore = new Map();
 
@@ -44,7 +79,14 @@ function requireAuth(req, res, next) {
   next();
 }
 
-async function sendOtpViaBrevo(email, otp, loginType) {
+function requireAdmin(req, res, next) {
+  if (req.session.role !== "admin" || !isAdminEmail(req.session.email)) {
+    return res.status(403).json({ message: "Admin access required." });
+  }
+  next();
+}
+
+async function sendOtpViaBrevo(email, otp, purpose) {
   if (!BREVO_API_KEY) {
     throw new Error("BREVO_API_KEY is not configured.");
   }
@@ -58,8 +100,8 @@ async function sendOtpViaBrevo(email, otp, loginType) {
     body: JSON.stringify({
       sender: { email: SENDER_EMAIL, name: SENDER_NAME },
       to: [{ email }],
-      subject: `Your ${loginType.toUpperCase()} Login OTP - Library Management System`,
-      htmlContent: `<p>Your OTP for <strong>${loginType}</strong> login is: <strong>${otp}</strong></p><p>This OTP is valid for 10 minutes.</p>`
+      subject: `Your ${purpose.toUpperCase()} OTP - Library Management System`,
+      htmlContent: `<p>Your OTP for <strong>${purpose}</strong> is: <strong>${otp}</strong></p><p>This OTP is valid for 10 minutes.</p>`
     })
   });
 
@@ -72,6 +114,7 @@ async function sendOtpViaBrevo(email, otp, loginType) {
 app.post("/send-otp", async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const loginType = req.body?.loginType === "admin" ? "admin" : "student";
+  const mode = req.body?.mode === "register" ? "register" : "login";
 
   if (!email || !email.includes("@")) {
     return res.status(400).json({ message: "Please enter a valid email address." });
@@ -83,15 +126,35 @@ app.post("/send-otp", async (req, res) => {
     });
   }
 
+  if (mode === "register") {
+    const name = String(req.body?.name || "").trim();
+    const phone = String(req.body?.phone || "").trim();
+    const role = req.body?.role === "Teacher" ? "Teacher" : "Student";
+    if (!name || !phone) {
+      return res.status(400).json({ message: "Name and phone are required to create an account." });
+    }
+    const exists = store.members.some((m) => String(m.email || "").toLowerCase() === email);
+    if (exists) {
+      return res.status(409).json({ message: "Account already exists. Please login with OTP." });
+    }
+  }
+
   const otp = String(crypto.randomInt(100000, 999999));
-  otpStore.set(`${loginType}:${email}`, {
+  const key = `${mode}:${loginType}:${email}`;
+  otpStore.set(key, {
     otp,
     loginType,
+    mode,
+    profile: {
+      name: String(req.body?.name || "").trim(),
+      phone: String(req.body?.phone || "").trim(),
+      role: req.body?.role === "Teacher" ? "Teacher" : "Student"
+    },
     expiresAt: Date.now() + OTP_TTL_MS
   });
 
   try {
-    await sendOtpViaBrevo(email, otp, loginType);
+    await sendOtpViaBrevo(email, otp, mode === "register" ? "account creation" : loginType);
     return res.json({ message: "OTP sent successfully." });
   } catch (err) {
     return res.status(500).json({ message: err.message || "Failed to send OTP." });
@@ -102,6 +165,7 @@ app.post("/verify-otp", (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const otp = String(req.body?.otp || "").trim();
   const loginType = req.body?.loginType === "admin" ? "admin" : "student";
+  const mode = req.body?.mode === "register" ? "register" : "login";
 
   if (!email || !otp) {
     return res.status(400).json({ verified: false, message: "Email and OTP are required." });
@@ -114,7 +178,7 @@ app.post("/verify-otp", (req, res) => {
     });
   }
 
-  const key = `${loginType}:${email}`;
+  const key = `${mode}:${loginType}:${email}`;
   const record = otpStore.get(key);
 
   if (!record || record.expiresAt < Date.now()) {
@@ -128,6 +192,24 @@ app.post("/verify-otp", (req, res) => {
 
   otpStore.delete(key);
 
+  let member = store.members.find((m) => String(m.email || "").toLowerCase() === email);
+
+  if (mode === "register") {
+    if (!member) {
+      member = {
+        id: "U" + (++store.n.U),
+        name: record.profile.name || email.split("@")[0],
+        email,
+        phone: record.profile.phone || "-",
+        role: record.profile.role || "Student",
+        status: "Pending",
+        createdAt: Date.now()
+      };
+      store.members.push(member);
+      saveStore(store);
+    }
+  }
+
   const assignedRole = loginType === "admin" ? "admin" : "student";
   const token = crypto.randomBytes(32).toString("hex");
   sessionStore.set(token, {
@@ -140,7 +222,8 @@ app.post("/verify-otp", (req, res) => {
     verified: true,
     token,
     role: assignedRole,
-    email
+    email,
+    memberStatus: member ? member.status : null
   });
 });
 
@@ -150,11 +233,70 @@ app.get("/api/me", requireAuth, (req, res) => {
     sessionStore.delete(req.token);
     return res.status(403).json({ message: "Admin access revoked." });
   }
-  return res.json({ email, role });
+  const member = store.members.find((m) => String(m.email || "").toLowerCase() === email);
+  return res.json({
+    email,
+    role,
+    member: member || null
+  });
 });
 
 app.post("/api/logout", requireAuth, (req, res) => {
   sessionStore.delete(req.token);
+  return res.json({ ok: true });
+});
+
+app.get("/api/library", requireAuth, (req, res) => {
+  const isAdmin = req.session.role === "admin";
+  const email = req.session.email;
+  const members = isAdmin
+    ? store.members
+    : store.members.filter((m) => String(m.email || "").toLowerCase() === email);
+  const tx = isAdmin
+    ? store.tx
+    : store.tx.filter((t) => String(t.email || "").toLowerCase() === email);
+
+  return res.json({
+    books: store.books,
+    members,
+    tx,
+    n: store.n
+  });
+});
+
+app.post("/api/members/:id/status", requireAuth, requireAdmin, (req, res) => {
+  const status = req.body?.status === "Approved" ? "Approved" : "Pending";
+  const member = store.members.find((m) => m.id === req.params.id);
+  if (!member) return res.status(404).json({ message: "Member not found." });
+  member.status = status;
+  saveStore(store);
+  return res.json({ ok: true, member });
+});
+
+app.delete("/api/members/:id", requireAuth, requireAdmin, (req, res) => {
+  const id = req.params.id;
+  const hasOpenLoan = store.tx.some((t) => t.member === id && !t.returned);
+  if (hasOpenLoan) {
+    return res.status(400).json({ message: "This member has a book. Return it before removing." });
+  }
+  store.members = store.members.filter((m) => m.id !== id);
+  saveStore(store);
+  return res.json({ ok: true });
+});
+
+app.post("/api/sync", requireAuth, requireAdmin, (req, res) => {
+  const incoming = req.body || {};
+  if (Array.isArray(incoming.books)) store.books = incoming.books;
+  if (Array.isArray(incoming.members)) store.members = incoming.members;
+  if (Array.isArray(incoming.tx)) store.tx = incoming.tx;
+  if (incoming.n && typeof incoming.n === "object") {
+    store.n = {
+      B: Number(incoming.n.B) || store.n.B,
+      U: Number(incoming.n.U) || store.n.U,
+      I: Number(incoming.n.I) || store.n.I
+    };
+  }
+  saveStore(store);
   return res.json({ ok: true });
 });
 
