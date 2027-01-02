@@ -18,6 +18,7 @@ h1{margin:0 0 18px;text-align:center;font-size:1.75rem;letter-spacing:.04em}
 label{display:block;font-size:.9rem;font-weight:600;margin:10px 0 6px}
 input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin-bottom:6px}
 .primary{width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#0b2342;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.65;cursor:not-allowed}
 .msg{min-height:1.4em;margin-top:12px;font-size:.9rem;text-align:center;color:#b91c1c}
 .ok{color:#15803d}
 .footer{margin-top:20px;text-align:center;font-size:.85rem;color:#64748b}
@@ -116,6 +117,7 @@ $("authForm").onsubmit = async (e) => {
   e.preventDefault();
   const email = $("emailInput").value.trim().toLowerCase();
   const otp = $("otpInput").value.trim();
+  const btn = $("submitBtn");
 
   if (!otpSent) {
     const payload = { email, loginType, mode };
@@ -129,18 +131,25 @@ $("authForm").onsubmit = async (e) => {
       payload.role = $("roleInput").value;
     }
 
-    const res = await fetch("/send-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return setMsg(data.message || `Error ${res.status}`);
-    otpSent = true;
-    $("otpBox").hidden = false;
-    $("otpInput").required = true;
-    $("submitBtn").textContent = "Verify OTP";
-    setMsg(data.message || "OTP sent.", true);
+    btn.disabled = true;
+    try {
+      const res = await fetch("/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setMsg(data.message || `Error ${res.status}`);
+      otpSent = true;
+      $("otpBox").hidden = false;
+      $("otpInput").required = true;
+      btn.textContent = "Verify OTP";
+      setMsg(data.message || "OTP sent.", true);
+    } catch (_) {
+      setMsg("Network error. Please try again.");
+    } finally {
+      btn.disabled = false;
+    }
     return;
   }
 
@@ -148,20 +157,27 @@ $("authForm").onsubmit = async (e) => {
     return setMsg("Enter a valid 6-digit OTP.");
   }
 
-  const res = await fetch("/verify-otp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, otp, loginType, mode })
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.verified || !data.token) {
-    return setMsg(data.message || `Error ${res.status}`);
-  }
+  btn.disabled = true;
+  try {
+    const res = await fetch("/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp, loginType, mode })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.verified || !data.token) {
+      return setMsg(data.message || `Error ${res.status}`);
+    }
 
-  sessionStorage.setItem("authToken", data.token);
-  sessionStorage.setItem("userRole", data.role);
-  sessionStorage.setItem("userEmail", data.email);
-  window.location.replace("/");
+    sessionStorage.setItem("authToken", data.token);
+    sessionStorage.setItem("userRole", data.role);
+    sessionStorage.setItem("userEmail", data.email);
+    window.location.replace("/");
+  } catch (_) {
+    setMsg("Network error. Please try again.");
+  } finally {
+    btn.disabled = false;
+  }
 };
 
 syncUI();
