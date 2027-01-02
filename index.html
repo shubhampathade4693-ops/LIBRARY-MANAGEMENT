@@ -134,7 +134,6 @@ input,select{
   background:var(--surface);color:var(--ink);font:inherit;
 }
 
-/* Instagram-style Book Listing */
 .shelf{
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(275px,1fr));
@@ -487,11 +486,12 @@ function calcFine(t) {
   return days > 0 ? days * FINE_PER_DAY : 0;
 }
 
-function removeBook(b) {
+async function removeBook(b) {
   if (openLoans().some((t) => t.book === b.id)) return say("Return issued copies before removing book.");
   if (!window.confirm(`Remove "${b.title}" from shelf?`)) return;
   data.books = data.books.filter((x) => x.id !== b.id);
-  say(""); save("Book removed");
+  say("");
+  await save("Book removed");
 }
 
 function row(cells, actionEl) {
@@ -509,14 +509,17 @@ async function apiFetch(url, opts = {}) {
   return res;
 }
 
-async function syncToServer() {
-  if (auth.role !== "admin") return;
-  try {
-    const res = await apiFetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); if (err.message) say(err.message); }
-  } catch (_) {}
+async function save(msg = "") {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+  render();
+  if (auth.role === "admin") {
+    try {
+      const res = await apiFetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      if (!res.ok) { const err = await res.json().catch(() => ({})); if (err.message) say(err.message); }
+    } catch (_) {}
+  }
+  if (msg) toast(msg);
 }
-function save(msg = "") { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {} syncToServer(); render(); if (msg) toast(msg); }
 
 async function openBookModal(b, avail) {
   const img = $("mCover"); img.removeAttribute("src");
@@ -667,7 +670,7 @@ function render() {
         appBtn.onclick = async () => {
           appBtn.disabled = true;
           const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}/status`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "Approved" }) });
-          if (res.ok) { m.status = "Approved"; say(""); save(`${m.name} approved`); } else { appBtn.disabled = false; }
+          if (res.ok) { m.status = "Approved"; say(""); await save(`${m.name} approved`); } else { appBtn.disabled = false; }
         };
         wrap.appendChild(appBtn);
       }
@@ -676,7 +679,7 @@ function render() {
         if (openLoans().some((t) => t.member === m.id)) return say("Return book before removing.");
         delBtn.disabled = true;
         const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}`, { method: "DELETE" });
-        if (res.ok) { data.members = data.members.filter((x) => x.id !== m.id); say(""); save("Removed"); } else { delBtn.disabled = false; }
+        if (res.ok) { data.members = data.members.filter((x) => x.id !== m.id); say(""); await save("Removed"); } else { delBtn.disabled = false; }
       };
       wrap.appendChild(delBtn);
 
@@ -697,7 +700,7 @@ function render() {
       const fine = calcFine(t);
       const btn = document.createElement("button"); btn.type = "button"; btn.className = "small";
       btn.textContent = t.returned ? "Returned" : "Return"; btn.disabled = Boolean(t.returned);
-      btn.onclick = () => { t.returned = true; t.fine = calcFine(t); if (b) b.available = (b.available ?? 0) + 1; save("Book returned"); };
+      btn.onclick = async () => { t.returned = true; t.fine = calcFine(t); if (b) b.available = (b.available ?? 0) + 1; await save("Book returned"); };
       return row([m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, `₹${fine}`, t.returned ? "Returned" : "Issued"], btn);
     }));
   } else {
@@ -729,7 +732,7 @@ $("bottomNav").addEventListener("click", (e) => {
 });
 $("bookSearch").oninput = render; $("langFilter").onchange = render; $("myNameSelect").onchange = render;
 
-$("addBookBtn").onclick = () => {
+$("addBookBtn").onclick = async () => {
   const title = $("bTitle").value.trim(); const author = $("bAuthor").value.trim() || "-";
   const qty = Math.max(1, Number($("bQty").value) || 1);
   if (!title) return say("Enter book title.");
@@ -737,17 +740,17 @@ $("addBookBtn").onclick = () => {
   const language = rawLang === "Auto" ? detectLanguage(title, author) : rawLang;
   data.books.push({ id: "B" + (++data.n.B), title, author, category: $("bCat").value.trim() || "General", language, isbn: cleanIsbn($("bIsbn").value), qty, available: qty });
   $("bTitle").value = $("bAuthor").value = $("bCat").value = $("bQty").value = $("bIsbn").value = "";
-  $("bLang").value = "Auto"; say(""); save("Book added");
+  $("bLang").value = "Auto"; say(""); await save("Book added");
 };
 
-$("issueBtn").onclick = () => {
+$("issueBtn").onclick = async () => {
   const member = data.members.find((m) => m.id === $("issueMember").value && m.status === "Approved");
   const book = data.books.find((b) => b.id === $("issueBook").value);
   if (!member || !book || (book.available ?? 0) <= 0) return say("Select an approved member and available book.");
   book.available -= 1;
   const today = new Date(); const due = new Date(today.getTime() + 14 * 86400000);
   data.tx.push({ id: "I" + (++data.n.I), member: member.id, email: member.email, book: book.id, issueDate: today.toISOString().slice(0, 10), dueDate: due.toISOString().slice(0, 10), returned: false, fine: 0 });
-  say(""); save("Book issued");
+  say(""); await save("Book issued");
 };
 
 $("logoutBtn").onclick = async () => { try { await apiFetch("/api/logout", { method: "POST" }); } catch (_) {} sessionStorage.clear(); window.location.replace("/login.html"); };
@@ -761,23 +764,16 @@ $("logoutBtn").onclick = async () => { try { await apiFetch("/api/logout", { met
   const me = await meRes.json();
   auth.email = String(me.email || "").toLowerCase(); auth.role = me.role === "admin" ? "admin" : "student";
 
-  try {
-    const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (cached && Array.isArray(cached.books) && cached.books.length) data = cached;
-  } catch (_) {}
-
   const libRes = await apiFetch("/api/library");
   if (libRes.ok) {
     const lib = await libRes.json();
-    const hasServerBooks = Array.isArray(lib.books) && lib.books.length > 0;
-    if (hasServerBooks || !data.books.length) {
-      data = {
-        books: Array.isArray(lib.books) ? lib.books : [],
-        members: Array.isArray(lib.members) ? lib.members : [],
-        tx: Array.isArray(lib.tx) ? lib.tx : [],
-        n: lib.n || { B: 0, U: 0, I: 0 }
-      };
-    }
+    data = {
+      books: Array.isArray(lib.books) ? lib.books : [],
+      members: Array.isArray(lib.members) ? lib.members : [],
+      tx: Array.isArray(lib.tx) ? lib.tx : [],
+      n: lib.n || { B: 0, U: 0, I: 0 }
+    };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
   }
   render();
 })();
