@@ -286,10 +286,18 @@ app.get("/api/library", requireAuth, (req, res) => {
 });
 
 app.post("/api/members/:id/status", requireAuth, requireAdmin, (req, res) => {
-  const status = req.body?.status === "Approved" ? "Approved" : "Pending";
   const member = store.members.find((m) => m.id === req.params.id);
   if (!member) return res.status(404).json({ message: "Member not found." });
-  member.status = status;
+
+  if (member.status === "Approved") {
+    return res.json({ ok: true, member, locked: true });
+  }
+
+  if (req.body?.status !== "Approved") {
+    return res.status(400).json({ message: "Only Approved status is allowed." });
+  }
+
+  member.status = "Approved";
   saveStore(store);
   return res.json({ ok: true, member });
 });
@@ -308,7 +316,14 @@ app.delete("/api/members/:id", requireAuth, requireAdmin, (req, res) => {
 app.post("/api/sync", requireAuth, requireAdmin, (req, res) => {
   const incoming = req.body || {};
   if (Array.isArray(incoming.books)) store.books = incoming.books;
-  if (Array.isArray(incoming.members)) store.members = incoming.members;
+  if (Array.isArray(incoming.members)) {
+    const existingById = new Map(store.members.map((m) => [m.id, m]));
+    store.members = incoming.members.map((m) => {
+      const prev = existingById.get(m.id);
+      const status = prev?.status === "Approved" || m.status === "Approved" ? "Approved" : "Pending";
+      return Object.assign({}, m, { status });
+    });
+  }
   if (Array.isArray(incoming.tx)) store.tx = incoming.tx;
   if (incoming.n && typeof incoming.n === "object") {
     store.n = {
