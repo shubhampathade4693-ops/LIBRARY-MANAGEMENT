@@ -4,449 +4,372 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Library Management System</title>
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#1f3a5f">
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#f3f5f8;color:#1c2430}
-header{background:#1f3a5f;color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-header h1{margin:0;font-size:1.35rem}
-main{max-width:960px;margin:auto;padding:16px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.stat,section{background:#fff;border:1px solid #dde3ec;border-radius:10px;padding:14px}
-.stat b{display:block;font-size:1.6rem}
-nav{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
-button{font:inherit;border:0;border-radius:8px;padding:9px 14px;background:#1f3a5f;color:#fff;cursor:pointer}
-nav button{background:#dde5f0;color:#1f3a5f}
-nav button[aria-selected=true]{background:#1f3a5f;color:#fff}
-button.small{padding:5px 10px;font-size:.85rem}
-button.del{background:#b23a3a}
-h2{font-size:1.05rem;margin:14px 0 8px}
-.roles{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
-.role-badge{font-size:.85rem;padding:4px 10px;border-radius:999px;background:#e4ebf5;color:#1f3a5f;font-weight:600}
-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-input,select{font:inherit;padding:9px;border:1px solid #c5cfdd;border-radius:8px;flex:1;min-width:150px;background:#fff;color:inherit}
-.wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebf2;vertical-align:middle}
-.late{color:#b23a3a;font-weight:600}
-#msg{min-height:1.4em;color:#b23a3a;margin:0 0 8px}
+body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eef2f6;color:#1c2430}
+header{background:#0b2342;color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.2rem}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.pill{background:rgba(255,255,255,.16);padding:5px 10px;border-radius:999px;font-size:.82rem}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:#0b2342;color:#fff}
+button.sec{background:#e2e8f0;color:#0f172a}
+button.small{padding:5px 9px;font-size:.82rem}
+button.del{background:#b91c1c}
+main{max-width:1040px;margin:20px auto;padding:0 16px}
+.role-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:#cbd5e1;color:#0f172a}
+.tabs button[aria-selected=true]{background:#0b2342;color:#fff}
+.panel{background:#fff;border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(15,30,55,.06);margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+input,select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:9px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
+.msg{min-height:1.3em;margin:8px 0;font-size:.9rem;color:#b91c1c}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
   <h1>Library Management System</h1>
-  <button id="logoutBtn" type="button">Logout</button>
+  <div class="hdr-right">
+    <span id="userBadge" class="pill">Checking...</span>
+    <button id="logoutBtn" class="sec small" type="button">Logout</button>
+  </div>
 </header>
+
 <main>
-  <div class="roles">
-    <button id="rAdmin" type="button">Librarian / Admin</button>
-    <button id="rStudent" type="button">Student / Member</button>
-    <span id="roleBadge" class="role-badge">Role: student</span>
-  </div>
-  <p id="msg" role="status"></p>
-
-  <div id="admin" hidden>
-    <div class="stats">
-      <div class="stat">Total copies<b id="sTotal">0</b></div>
-      <div class="stat">Available<b id="sAvail">0</b></div>
-      <div class="stat">Issued<b id="sIssued">0</b></div>
-      <div class="stat">Members<b id="sMembers">0</b></div>
-      <div class="stat">Overdue<b id="sLate">0</b></div>
-    </div>
-    <nav>
-      <button data-tab="books" type="button" aria-selected="true">Books</button>
-      <button data-tab="members" type="button" aria-selected="false">Members</button>
-      <button data-tab="issue" type="button" aria-selected="false">Issue / Return</button>
-      <button data-tab="history" type="button" aria-selected="false">Transactions</button>
-    </nav>
-
-    <section id="books">
-      <form id="bookForm">
-        <input name="title" placeholder="Book title" required>
-        <input name="author" placeholder="Author" required>
-        <input name="category" placeholder="Category" required>
-        <input name="qty" type="number" min="1" value="1" aria-label="Quantity" required>
-        <button type="submit">Add book</button>
-      </form>
-      <div class="wrap">
-        <table>
-          <thead><tr><th>Book ID</th><th>Title</th><th>Author</th><th>Category</th><th>Quantity</th><th>Status</th><th></th></tr></thead>
-          <tbody id="bookRows"></tbody>
-        </table>
-      </div>
-      <p><button id="sample" class="small" type="button">Load sample data</button></p>
-    </section>
-
-    <section id="members" hidden>
-      <form id="memberForm">
-        <input name="name" placeholder="Name" required>
-        <input name="email" type="email" placeholder="Email" required>
-        <input name="phone" type="tel" placeholder="Phone" required>
-        <select name="role" aria-label="Role"><option>Student</option><option>Teacher</option></select>
-        <button type="submit">Register member</button>
-      </form>
-      <div class="wrap">
-        <table>
-          <thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th></th></tr></thead>
-          <tbody id="memberRows"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="issue" hidden>
-      <form id="issueForm">
-        <select name="book" id="bookSel" required aria-label="Book"></select>
-        <select name="member" id="memberSel" required aria-label="Member"></select>
-        <button type="submit">Issue for 14 days</button>
-      </form>
-      <div class="wrap">
-        <table>
-          <thead><tr><th>Issue ID</th><th>Book</th><th>Member</th><th>Issue date</th><th>Due date</th><th>Fine (INR 5/day)</th><th></th></tr></thead>
-          <tbody id="loanRows"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="history" hidden>
-      <div class="wrap">
-        <table>
-          <thead><tr><th>Issue ID</th><th>Book</th><th>Member</th><th>Issue date</th><th>Due date</th><th>Return date</th><th>Fine</th></tr></thead>
-          <tbody id="txRows"></tbody>
-        </table>
-      </div>
-    </section>
+  <div class="role-bar">
+    <span id="rolePill" class="pill" style="background:#0b2342;color:#fff">Student / Member</span>
+    <span id="roleMeta" class="pill" style="background:#dbeafe;color:#1e3a8a"></span>
   </div>
 
-  <section id="student" hidden>
+  <div id="adminTabs" class="tabs" role="tablist" hidden>
+    <button type="button" data-tab="books" aria-selected="true">Books</button>
+    <button type="button" data-tab="members" aria-selected="false">Members</button>
+    <button type="button" data-tab="issue" aria-selected="false">Issue / Return</button>
+  </div>
+
+  <p id="statusMsg" class="msg" role="status"></p>
+
+  <section id="tab-books" class="panel">
     <h2>Search books</h2>
-    <form onsubmit="return false"><input id="search" placeholder="Search by title, author or category"></form>
-    <div class="wrap">
-      <table>
-        <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Available</th></tr></thead>
-        <tbody id="findRows"></tbody>
-      </table>
+    <input id="bookSearch" type="search" placeholder="Search by title, author or category">
+    <div id="addBookBox" hidden style="margin-top:14px">
+      <h3>Add Book</h3>
+      <div class="grid">
+        <input id="bTitle" placeholder="Title">
+        <input id="bAuthor" placeholder="Author">
+        <input id="bCat" placeholder="Category">
+        <input id="bQty" type="number" min="1" placeholder="Copies">
+      </div>
+      <button id="addBookBtn" type="button">Add Book</button>
     </div>
+    <table style="margin-top:12px">
+      <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Available</th><th id="bookActTh" hidden>Action</th></tr></thead>
+      <tbody id="bookRows"></tbody>
+    </table>
+  </section>
+
+  <section id="tab-members" class="panel" hidden>
+    <h2>Members</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role & Status</th><th>Action</th></tr></thead>
+      <tbody id="memberRows"></tbody>
+    </table>
+  </section>
+
+  <section id="tab-issue" class="panel" hidden>
+    <h2>Issue / Return</h2>
+    <div class="grid">
+      <select id="issueMember"></select>
+      <select id="issueBook"></select>
+      <button id="issueBtn" type="button">Issue Book</button>
+    </div>
+    <table>
+      <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="txRows"></tbody>
+    </table>
+  </section>
+
+  <section id="studentLoansBox" class="panel">
     <h2>My issued books</h2>
-    <form onsubmit="return false"><select id="meSel" aria-label="Your name"></select></form>
-    <div class="wrap">
-      <table>
-        <thead><tr><th>Book</th><th>Issue date</th><th>Due date</th><th>Fine</th></tr></thead>
-        <tbody id="myRows"></tbody>
-      </table>
-    </div>
+    <select id="myNameSelect"><option value="">Select your name</option></select>
+    <table style="margin-top:10px">
+      <thead><tr><th>Book</th><th>Issue date</th><th>Due date</th><th>Fine</th></tr></thead>
+      <tbody id="myLoanRows"></tbody>
+    </table>
   </section>
 </main>
 
 <script>
-const KEY = "library-data-v2";
-const FINE_PER_DAY = 5;
-const DAY = 864e5;
-let data = { books: [], members: [], tx: [], n: { B: 0, U: 0, I: 0 } };
-
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && Array.isArray(saved.tx)) data = saved;
-} catch (_) {}
-
 const $ = (id) => document.getElementById(id);
-const nextId = (prefix) => prefix + (++data.n[prefix]);
-const openLoans = () => data.tx.filter((t) => !t.returned);
-const outCount = (bookId) => openLoans().filter((t) => t.book === bookId).length;
-const dayStart = (ts) => {
-  const d = new Date(ts);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
-const fineFor = (tx) => Math.max(0, Math.round((dayStart(tx.returned || Date.now()) - dayStart(tx.due)) / DAY)) * FINE_PER_DAY;
-const fmt = (ts) => new Date(ts).toLocaleDateString("en-IN");
-const say = (text) => { $("msg").textContent = text; };
+const STORAGE_KEY = "library-data-v2";
 
-function getAuthSession() {
-  return {
-    token: sessionStorage.getItem("authToken") || "",
-    role: (sessionStorage.getItem("userRole") || "student").toLowerCase(),
-    email: (sessionStorage.getItem("userEmail") || sessionStorage.getItem("otpUserEmail") || "").toLowerCase()
-  };
-}
+let auth = { token: "", role: "student", email: "" };
+let data = { books: [], members: [], tx: [], n: { B: 0, U: 0, I: 0 } };
+let activeTab = "books";
 
-async function apiFetch(url, options = {}) {
-  const { token } = getAuthSession();
-  const headers = {
-    ...(options.headers || {}),
-    ...(token ? { Authorization: "Bearer " + token } : {})
-  };
-  const res = await fetch(url, { ...options, headers });
-  if (res.status === 401) {
-    sessionStorage.clear();
-    window.location.replace("/login.html");
-    throw new Error("Session expired. Please log in again.");
-  }
-  return res;
-}
-window.apiFetch = apiFetch;
+function say(text) { $("statusMsg").textContent = text || ""; }
+function openLoans() { return data.tx.filter((t) => !t.returned); }
 
-function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(data));
-  } catch (_) {
-    say("Data could not be saved in this browser.");
-  }
-  render();
-}
-
-function row(cells, btn) {
+function row(cells, actionEl) {
   const tr = document.createElement("tr");
-  cells.forEach((cell) => {
+  cells.forEach((c) => {
     const td = document.createElement("td");
-    td.textContent = cell;
+    td.textContent = c ?? "";
     tr.appendChild(td);
   });
-  if (btn) {
+  if (actionEl) {
     const td = document.createElement("td");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = btn.text;
-    b.className = "small " + (btn.cls || "");
-    b.onclick = btn.fn;
-    td.appendChild(b);
+    td.appendChild(actionEl);
     tr.appendChild(td);
   }
   return tr;
 }
 
-function fill(sel, label, items) {
-  const keep = sel.value;
-  sel.replaceChildren(new Option(label, ""));
-  items.forEach((item) => sel.add(new Option(item[1], item[0])));
-  if (items.some((item) => item[0] === keep)) sel.value = keep;
+function put(id, rows) {
+  const tb = $(id);
+  tb.innerHTML = "";
+  rows.forEach((r) => tb.appendChild(r));
 }
 
-const put = (id, rows) => $(id).replaceChildren(...rows);
-
-function render() {
-  const isAdmin = getAuthSession().role === "admin";
-
-  put("bookRows", data.books.map((b) => {
-    const avail = b.qty - outCount(b.id);
-    const btn = isAdmin ? {
-      text: "Remove",
-      cls: "del",
-      fn: () => {
-        if (outCount(b.id)) return say("This book is issued. Return it before removing.");
-        data.books = data.books.filter((x) => x !== b);
-        say("");
-        save();
-      }
-    } : null;
-    return row([b.id, b.title, b.author, b.category, avail + " / " + b.qty, avail ? "Available" : "Issued"], btn);
-  }));
-
-  put("memberRows", data.members.map((m) => {
-    const btn = isAdmin ? {
-      text: "Remove",
-      cls: "del",
-      fn: () => {
-        if (openLoans().some((t) => t.member === m.id)) return say("This member has a book. Return it before removing.");
-        data.members = data.members.filter((x) => x !== m);
-        say("");
-        save();
-      }
-    } : null;
-    return row([m.id, m.name, m.email, m.phone, m.role], btn);
-  }));
-
-  put("loanRows", openLoans().map((t) => {
-    const fine = fineFor(t);
-    const btn = isAdmin ? {
-      text: "Return",
-      fn: () => {
-        t.returned = Date.now();
-        t.fine = fineFor(t);
-        say(t.fine ? "Collect late fine: INR " + t.fine : "Book returned.");
-        save();
-      }
-    } : null;
-    const tr = row([t.id, t.title, t.name, fmt(t.issued), fmt(t.due), "INR " + fine], btn);
-    if (fine) tr.children[4].className = "late";
-    return tr;
-  }));
-
-  put("txRows", data.tx.map((t) => row([
-    t.id,
-    t.title,
-    t.name,
-    fmt(t.issued),
-    fmt(t.due),
-    t.returned ? fmt(t.returned) : "Not returned",
-    "INR " + (t.returned ? t.fine : fineFor(t))
-  ])));
-
-  const q = $("search").value.trim().toLowerCase();
-  put("findRows", data.books
-    .filter((b) => (b.title + " " + b.author + " " + b.category).toLowerCase().includes(q))
-    .map((b) => row([b.title, b.author, b.category, b.qty - outCount(b.id)])));
-
-  fill($("bookSel"), "Select book", data.books.filter((b) => b.qty > outCount(b.id)).map((b) => [b.id, b.id + " - " + b.title]));
-  fill($("memberSel"), "Select member", data.members.map((m) => [m.id, m.id + " - " + m.name]));
-  fill($("meSel"), "Select your name", data.members.map((m) => [m.id, m.id + " - " + m.name]));
-
-  put("myRows", openLoans()
-    .filter((t) => t.member === $("meSel").value)
-    .map((t) => row([t.title, fmt(t.issued), fmt(t.due), "INR " + fineFor(t)])));
-
-  const total = data.books.reduce((sum, b) => sum + b.qty, 0);
-  $("sTotal").textContent = total;
-  $("sIssued").textContent = openLoans().length;
-  $("sAvail").textContent = total - openLoans().length;
-  $("sMembers").textContent = data.members.length;
-  $("sLate").textContent = openLoans().filter((t) => fineFor(t)).length;
-  $("sample").hidden = !isAdmin || (data.books.length + data.members.length > 0);
-}
-
-function requireAdmin() {
-  if (getAuthSession().role !== "admin") {
-    say("Admin access required.");
-    return false;
-  }
-  return true;
-}
-
-function onAdd(id, fn) {
-  $(id).onsubmit = (e) => {
-    e.preventDefault();
-    if (!requireAdmin()) return;
-    say("");
-    fn(Object.fromEntries(new FormData(e.target)));
-    e.target.reset();
-    save();
-  };
-}
-
-const addBook = (title, author, category, qty) => data.books.push({ id: nextId("B"), title, author, category, qty });
-const addMember = (name, email, phone, role) => data.members.push({ id: nextId("U"), name, email, phone, role });
-
-onAdd("bookForm", (f) => addBook(f.title.trim(), f.author.trim(), f.category.trim(), Math.max(1, parseInt(f.qty, 10) || 1)));
-onAdd("memberForm", (f) => addMember(f.name.trim(), f.email.trim(), f.phone.trim(), f.role));
-onAdd("issueForm", (f) => {
-  const b = data.books.find((x) => x.id === f.book);
-  const m = data.members.find((x) => x.id === f.member);
-  if (!b || !m) return say("Please select both book and member.");
-  if (b.qty <= outCount(b.id)) return say("No copies available.");
-  const issued = Date.now();
-  data.tx.push({
-    id: nextId("I"),
-    book: b.id,
-    title: b.title,
-    member: m.id,
-    name: m.name,
-    issued,
-    due: issued + 14 * DAY,
-    returned: null,
-    fine: 0
+async function apiFetch(url, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {}, {
+    Authorization: `Bearer ${auth.token}`
   });
-});
-
-$("sample").onclick = () => {
-  if (!requireAdmin()) return;
-  addBook("Clean Code", "Robert C. Martin", "Programming", 3);
-  addBook("Atomic Habits", "James Clear", "Self-Help", 2);
-  addMember("Rahul Patil", "rahul@example.com", "9876543210", "Student");
-  addMember("Sneha Kulkarni", "sneha@example.com", "9123456780", "Teacher");
-  say("Sample data loaded.");
-  save();
-};
-
-$("search").oninput = render;
-$("meSel").onchange = render;
-
-document.querySelectorAll("nav button").forEach((btn) => {
-  btn.onclick = () => {
-    const tab = btn.dataset.tab;
-    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", b === btn));
-    ["books", "members", "issue", "history"].forEach((id) => {
-      $(id).hidden = id !== tab;
-    });
-  };
-});
-
-(function () {
-  function applyRoleLock(role, email) {
-    const normalized = String(role || "student").toLowerCase();
-    const isAdmin = normalized === "admin";
-    const badge = $("roleBadge");
-    if (badge) {
-      badge.textContent = "Role: " + normalized + (email ? " (" + email + ")" : "");
-    }
-    const adminBtn = $("rAdmin");
-    const studentBtn = $("rStudent");
-    if (adminBtn) adminBtn.hidden = !isAdmin;
-    if (studentBtn) studentBtn.hidden = isAdmin;
-
-    const adminBox = $("admin");
-    const studentBox = $("student");
-    if (adminBox) adminBox.hidden = !isAdmin;
-    if (studentBox) studentBox.hidden = isAdmin;
-  }
-
-  function showAndRedirectLogin() {
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  if (res.status === 401) {
     sessionStorage.clear();
     window.location.replace("/login.html");
   }
+  return res;
+}
 
-  async function initAuth() {
-    const { token, role, email } = getAuthSession();
-    if (!token) {
-      return showAndRedirectLogin();
-    }
-
-    applyRoleLock(role, email);
-    render();
-
-    try {
-      const res = await fetch("/api/me", {
-        headers: { Authorization: "Bearer " + token }
-      });
-      if (res.status === 401) {
-        return showAndRedirectLogin();
-      }
-      if (res.ok) {
-        const me = await res.json();
-        sessionStorage.setItem("userRole", me.role || role || "student");
-        sessionStorage.setItem("userEmail", me.email || email || "");
-        applyRoleLock(me.role, me.email);
-        render();
-      }
-    } catch (_) {
-      // Keep local session UI if /api/me is temporarily unreachable
-    }
-  }
-
-  const logoutBtn = $("logoutBtn");
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", async () => {
-      const { token } = getAuthSession();
-      try {
-        if (token) {
-          await fetch("/api/logout", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + token }
-          });
-        }
-      } catch (_) {}
-      showAndRedirectLogin();
+async function syncToServer() {
+  if (auth.role !== "admin") return;
+  try {
+    await apiFetch("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
     });
-  }
+  } catch (_) {}
+}
 
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
-  }
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+  syncToServer();
+  render();
+}
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAuth);
+function render() {
+  const isAdmin = auth.role === "admin";
+  $("userBadge").textContent = auth.email;
+  $("rolePill").textContent = isAdmin ? "Librarian / Admin" : "Student / Member";
+  $("roleMeta").textContent = `Role: ${auth.role} (${auth.email})`;
+  $("adminTabs").hidden = !isAdmin;
+  $("addBookBox").hidden = !isAdmin;
+  $("bookActTh").hidden = !isAdmin;
+  $("studentLoansBox").hidden = isAdmin;
+
+  $("tab-books").hidden = isAdmin && activeTab !== "books";
+  $("tab-members").hidden = !isAdmin || activeTab !== "members";
+  $("tab-issue").hidden = !isAdmin || activeTab !== "issue";
+
+  const q = $("bookSearch").value.trim().toLowerCase();
+  const filteredBooks = data.books.filter((b) =>
+    !q || [b.title, b.author, b.category].some((v) => String(v || "").toLowerCase().includes(q))
+  );
+
+  put("bookRows", filteredBooks.map((b) => {
+    let act = null;
+    if (isAdmin) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "small del";
+      btn.textContent = "Delete";
+      btn.onclick = () => {
+        data.books = data.books.filter((x) => x.id !== b.id);
+        save();
+      };
+      act = btn;
+    }
+    return row([b.title, b.author || "-", b.category || "-", b.available ?? b.qty ?? 0], act);
+  }));
+
+  if (isAdmin) {
+    put("memberRows", data.members.map((m) => {
+      const status = m.status || "Pending";
+      const wrap = document.createElement("div");
+
+      const approveBtn = document.createElement("button");
+      approveBtn.type = "button";
+      approveBtn.className = "small";
+      approveBtn.textContent = status === "Approved" ? "Approved" : "Approve";
+      approveBtn.onclick = async () => {
+        const nextStatus = status === "Approved" ? "Pending" : "Approved";
+        const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus })
+        });
+        if (res.ok) {
+          m.status = nextStatus;
+          save();
+        }
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "small del";
+      delBtn.style.marginLeft = "6px";
+      delBtn.textContent = "Remove";
+      delBtn.onclick = async () => {
+        if (openLoans().some((t) => t.member === m.id)) {
+          return say("This member has a book. Return it before removing.");
+        }
+        const res = await apiFetch(`/api/members/${encodeURIComponent(m.id)}`, {
+          method: "DELETE"
+        });
+        if (res.ok) {
+          data.members = data.members.filter((x) => x.id !== m.id);
+          say("");
+          save();
+        }
+      };
+
+      wrap.append(approveBtn, delBtn);
+      return row([m.id, m.name, m.email, m.phone, `${m.role} (${status})`], wrap);
+    }));
+
+    $("issueMember").innerHTML = data.members
+      .map((m) => `<option value="${m.id}">${m.name} (${m.email})</option>`)
+      .join("");
+    $("issueBook").innerHTML = data.books
+      .filter((b) => (b.available ?? b.qty ?? 0) > 0)
+      .map((b) => `<option value="${b.id}">${b.title}</option>`)
+      .join("");
+
+    put("txRows", data.tx.map((t) => {
+      const m = data.members.find((x) => x.id === t.member);
+      const b = data.books.find((x) => x.id === t.book);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "small";
+      btn.textContent = t.returned ? "Returned" : "Return";
+      btn.disabled = Boolean(t.returned);
+      btn.onclick = () => {
+        t.returned = true;
+        if (b) b.available = (b.available ?? 0) + 1;
+        save();
+      };
+      return row([m ? m.name : t.member, b ? b.title : t.book, t.issueDate, t.dueDate, t.returned ? "Returned" : "Issued"], btn);
+    }));
   } else {
-    initAuth();
+    const myMembers = data.members.filter((m) => String(m.email || "").toLowerCase() === auth.email);
+    const sel = $("myNameSelect");
+    const prev = sel.value;
+    sel.innerHTML = `<option value="">Select your name</option>` + myMembers
+      .map((m) => `<option value="${m.id}">${m.name}</option>`)
+      .join("");
+    if (myMembers.some((m) => m.id === prev)) sel.value = prev;
+    else if (myMembers.length === 1) sel.value = myMembers[0].id;
+
+    const myLoans = data.tx.filter((t) =>
+      String(t.email || "").toLowerCase() === auth.email || (sel.value && t.member === sel.value)
+    );
+    put("myLoanRows", myLoans.map((t) => {
+      const b = data.books.find((x) => x.id === t.book);
+      return row([b ? b.title : t.book, t.issueDate, t.dueDate, t.fine || 0], null);
+    }));
   }
+}
+
+$("adminTabs").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-tab]");
+  if (!btn) return;
+  activeTab = btn.dataset.tab;
+  $("adminTabs").querySelectorAll("button").forEach((b) => {
+    b.setAttribute("aria-selected", String(b === btn));
+  });
+  render();
+});
+
+$("bookSearch").oninput = render;
+$("myNameSelect").onchange = render;
+
+$("addBookBtn").onclick = () => {
+  const title = $("bTitle").value.trim();
+  const qty = Math.max(1, Number($("bQty").value) || 1);
+  if (!title) return say("Enter book title.");
+  data.books.push({
+    id: "B" + (++data.n.B),
+    title,
+    author: $("bAuthor").value.trim() || "-",
+    category: $("bCat").value.trim() || "General",
+    qty,
+    available: qty
+  });
+  $("bTitle").value = $("bAuthor").value = $("bCat").value = $("bQty").value = "";
+  say("");
+  save();
+};
+
+$("issueBtn").onclick = () => {
+  const memberId = $("issueMember").value;
+  const bookId = $("issueBook").value;
+  const member = data.members.find((m) => m.id === memberId);
+  const book = data.books.find((b) => b.id === bookId);
+  if (!member || !book || (book.available ?? 0) <= 0) return say("Select valid member and book.");
+  book.available -= 1;
+  const today = new Date();
+  const due = new Date(today.getTime() + 14 * 86400000);
+  data.tx.push({
+    id: "I" + (++data.n.I),
+    member: member.id,
+    email: member.email,
+    book: book.id,
+    issueDate: today.toISOString().slice(0, 10),
+    dueDate: due.toISOString().slice(0, 10),
+    returned: false,
+    fine: 0
+  });
+  say("");
+  save();
+};
+
+$("logoutBtn").onclick = async () => {
+  try { await apiFetch("/api/logout", { method: "POST" }); } catch (_) {}
+  sessionStorage.clear();
+  window.location.replace("/login.html");
+};
+
+(async function init() {
+  const token = sessionStorage.getItem("authToken") || "";
+  if (!token) return window.location.replace("/login.html");
+
+  auth.token = token;
+  const meRes = await apiFetch("/api/me");
+  if (!meRes.ok) {
+    sessionStorage.clear();
+    return window.location.replace("/login.html");
+  }
+  const me = await meRes.json();
+  auth.email = String(me.email || "").toLowerCase();
+  auth.role = me.role === "admin" ? "admin" : "student";
+
+  const libRes = await apiFetch("/api/library");
+  if (libRes.ok) {
+    const lib = await libRes.json();
+    data = {
+      books: Array.isArray(lib.books) ? lib.books : [],
+      members: Array.isArray(lib.members) ? lib.members : [],
+      tx: Array.isArray(lib.tx) ? lib.tx : [],
+      n: lib.n || { B: 0, U: 0, I: 0 }
+    };
+  }
+  render();
 })();
 </script>
 </body>
