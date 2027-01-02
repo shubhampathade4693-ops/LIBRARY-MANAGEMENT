@@ -45,9 +45,9 @@ function loadStore() {
   }
 }
 
-function saveStore(store) {
+function saveStore(storeObj) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2), "utf8");
+  fs.writeFileSync(DATA_FILE, JSON.stringify(storeObj, null, 2), "utf8");
 }
 
 const store = loadStore();
@@ -63,6 +63,14 @@ function isAdminEmail(email) {
 
 function findMemberByEmail(email) {
   return store.members.find((m) => String(m.email || "").toLowerCase() === email);
+}
+
+function isValidPhone(phone) {
+  return /^[6-9][0-9]{9}$/.test(String(phone || "").trim());
+}
+
+function isValidOtp(otp) {
+  return /^[0-9]{6}$/.test(String(otp || "").trim());
 }
 
 function getBearerToken(req) {
@@ -131,12 +139,15 @@ app.post("/send-otp", async (req, res) => {
   }
 
   const existingMember = findMemberByEmail(email);
+  const name = String(req.body?.name || "").trim();
+  const phone = String(req.body?.phone || "").trim();
+  const role = req.body?.role === "Teacher" ? "Teacher" : "Student";
 
   if (loginType === "student" && mode === "register") {
-    const name = String(req.body?.name || "").trim();
-    const phone = String(req.body?.phone || "").trim();
-    if (!name || !phone) {
-      return res.status(400).json({ message: "Name and phone are required to create an account." });
+    if (!name || !isValidPhone(phone)) {
+      return res.status(400).json({
+        message: "Enter full name and a valid 10-digit phone number."
+      });
     }
     if (existingMember) {
       return res.status(409).json({ message: "Account already exists. Please login with OTP." });
@@ -155,11 +166,7 @@ app.post("/send-otp", async (req, res) => {
     otp,
     loginType,
     mode,
-    profile: {
-      name: String(req.body?.name || "").trim(),
-      phone: String(req.body?.phone || "").trim(),
-      role: req.body?.role === "Teacher" ? "Teacher" : "Student"
-    },
+    profile: { name, phone, role },
     expiresAt: Date.now() + OTP_TTL_MS
   });
 
@@ -177,8 +184,8 @@ app.post("/verify-otp", (req, res) => {
   const loginType = req.body?.loginType === "admin" ? "admin" : "student";
   const mode = req.body?.mode === "register" ? "register" : "login";
 
-  if (!email || !otp) {
-    return res.status(400).json({ verified: false, message: "Email and OTP are required." });
+  if (!email || !isValidOtp(otp)) {
+    return res.status(400).json({ verified: false, message: "Enter a valid 6-digit OTP." });
   }
 
   if (loginType === "admin" && !isAdminEmail(email)) {
@@ -215,7 +222,7 @@ app.post("/verify-otp", (req, res) => {
       id: "U" + (++store.n.U),
       name: record.profile.name || email.split("@")[0],
       email,
-      phone: record.profile.phone || "-",
+      phone: record.profile.phone,
       role: record.profile.role || "Student",
       status: "Pending",
       createdAt: Date.now()
