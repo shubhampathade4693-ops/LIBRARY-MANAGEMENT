@@ -1,320 +1,156 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login - Library Management System</title>
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0a1f44" />
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #f4f6fa;
-      padding: 16px;
-      color: #1c2430;
-    }
-
-    .login-card {
-      width: 100%;
-      max-width: 400px;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 32px 28px;
-      box-shadow: 0 10px 30px rgba(10, 31, 68, 0.08);
-      text-align: center;
-    }
-
-    .login-card h1 {
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: #0a1f44;
-      letter-spacing: 0.5px;
-      margin-bottom: 8px;
-    }
-
-    .divider {
-      height: 1px;
-      background: linear-gradient(to right, transparent, #cbd5e1, transparent);
-      margin-bottom: 22px;
-    }
-
-    .role-toggle {
-      display: flex;
-      background: #eef2f7;
-      border-radius: 10px;
-      padding: 4px;
-      margin-bottom: 22px;
-    }
-
-    .role-toggle button {
-      flex: 1;
-      border: none;
-      background: transparent;
-      padding: 10px 12px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: #475569;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .role-toggle button.active {
-      background: #ffffff;
-      color: #0a1f44;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-    }
-
-    .form-group {
-      text-align: left;
-      margin-bottom: 16px;
-    }
-
-    .form-group label {
-      display: block;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: #0a1f44;
-      margin-bottom: 6px;
-    }
-
-    .form-group input {
-      width: 100%;
-      padding: 12px 14px;
-      font-size: 0.95rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #f8fafc;
-      color: #0f172a;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-
-    .form-group input:focus {
-      border-color: #0a1f44;
-      background: #ffffff;
-    }
-
-    .btn-primary {
-      width: 100%;
-      padding: 13px;
-      font-size: 1rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: #0a1f44;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      margin-top: 4px;
-      transition: background 0.2s;
-    }
-
-    .btn-primary:hover {
-      background: #143269;
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
-
-    .btn-link {
-      background: none;
-      border: none;
-      color: #1d4ed8;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: underline;
-      margin-top: 12px;
-      display: inline-block;
-    }
-
-    #statusMsg {
-      margin-top: 14px;
-      font-size: 0.9rem;
-      min-height: 1.2em;
-      font-weight: 500;
-    }
-
-    .msg-error { color: #b91c1c; }
-    .msg-success { color: #15803d; }
-
-    .hidden {
-      display: none;
-    }
-
-    .subtitle {
-      font-size: 0.85rem;
-      color: #64748b;
-      margin-top: 18px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login - Library Management System</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eef2f6;color:#1c2430;padding:16px}
+.card{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 12px 32px rgba(15,30,55,.08)}
+h1{margin:0 0 18px;text-align:center;font-size:1.75rem;letter-spacing:.04em}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#eef2f6;padding:4px;border-radius:10px;margin-bottom:14px}
+.tabs button{border:0;background:transparent;padding:10px;border-radius:8px;font:inherit;font-weight:600;color:#475569;cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:#0f172a;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.mode-row{display:flex;justify-content:center;gap:16px;margin-bottom:16px;font-size:.92rem}
+.mode-row button{border:0;background:none;color:#1f3a5f;font-weight:600;cursor:pointer;padding:4px;border-bottom:2px solid transparent}
+.mode-row button[aria-pressed=true]{border-bottom-color:#1f3a5f}
+label{display:block;font-size:.9rem;font-weight:600;margin:10px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin-bottom:6px}
+.primary{width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#0b2342;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.msg{min-height:1.4em;margin-top:12px;font-size:.9rem;text-align:center;color:#b91c1c}
+.ok{color:#15803d}
+.footer{margin-top:20px;text-align:center;font-size:.85rem;color:#64748b}
+</style>
 </head>
 <body>
-
-  <div class="login-card">
-    <h1>LOGIN</h1>
-    <div class="divider"></div>
-
-    <!-- Role Switch (replaces Maha ID / Aadhaar) -->
-    <div class="role-toggle" role="tablist" aria-label="Login type">
-      <button type="button" id="btnStudent" class="active" onclick="setLoginType('student')">Student</button>
-      <button type="button" id="btnAdmin" onclick="setLoginType('admin')">Admin</button>
-    </div>
-
-    <!-- Step 1: Email Input -->
-    <form id="emailForm">
-      <div class="form-group">
-        <label for="emailInput" id="emailLabel">Student Email Address</label>
-        <input type="email" id="emailInput" placeholder="Enter Email Address" required autocomplete="email" />
-      </div>
-      <button type="submit" id="sendOtpBtn" class="btn-primary">Send OTP</button>
-    </form>
-
-    <!-- Step 2: OTP Verification (hidden initially) -->
-    <form id="otpForm" class="hidden">
-      <div class="form-group">
-        <label for="otpInput">Enter 6-Digit OTP</label>
-        <input type="text" id="otpInput" placeholder="Enter 6-digit OTP" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required />
-      </div>
-      <button type="submit" id="verifyOtpBtn" class="btn-primary">Verify &amp; Login</button>
-      <div>
-        <button type="button" class="btn-link" onclick="resetToEmail()">Change Email / Resend OTP</button>
-      </div>
-    </form>
-
-    <p id="statusMsg" role="status"></p>
-    <p class="subtitle">Library Management System</p>
+<div class="card">
+  <h1>LOGIN</h1>
+  <div class="tabs" role="tablist">
+    <button id="tabStudent" type="button" role="tab" aria-selected="true">Student</button>
+    <button id="tabAdmin" type="button" role="tab" aria-selected="false">Admin</button>
+  </div>
+  <div class="mode-row">
+    <button id="modeLogin" type="button" aria-pressed="true">Login</button>
+    <button id="modeRegister" type="button" aria-pressed="false">Create Account</button>
   </div>
 
-  <script>
-    let currentLoginType = "student";
-    let verifiedEmail = "";
+  <form id="authForm">
+    <div id="registerFields" hidden>
+      <label for="nameInput">Full Name</label>
+      <input id="nameInput" type="text" placeholder="Enter Full Name">
+      <label for="phoneInput">Phone Number</label>
+      <input id="phoneInput" type="tel" placeholder="Enter Phone Number">
+      <label for="roleInput">Member Type</label>
+      <select id="roleInput">
+        <option value="Student">Student</option>
+        <option value="Teacher">Teacher</option>
+      </select>
+    </div>
 
-    const btnStudent = document.getElementById("btnStudent");
-    const btnAdmin = document.getElementById("btnAdmin");
-    const emailLabel = document.getElementById("emailLabel");
-    const emailForm = document.getElementById("emailForm");
-    const otpForm = document.getElementById("otpForm");
-    const emailInput = document.getElementById("emailInput");
-    const otpInput = document.getElementById("otpInput");
-    const sendOtpBtn = document.getElementById("sendOtpBtn");
-    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
-    const statusMsg = document.getElementById("statusMsg");
+    <label id="emailLabel" for="emailInput">Student Email Address</label>
+    <input id="emailInput" type="email" placeholder="Enter Email Address" required>
 
-    function showStatus(text, isError = false) {
-      statusMsg.textContent = text;
-      statusMsg.className = isError ? "msg-error" : "msg-success";
+    <div id="otpBox" hidden>
+      <label for="otpInput">Enter OTP</label>
+      <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP">
+    </div>
+
+    <button id="submitBtn" class="primary" type="submit">Send OTP</button>
+  </form>
+
+  <p id="msg" class="msg" role="status"></p>
+  <div class="footer">Library Management System</div>
+</div>
+
+<script>
+let loginType = "student";
+let mode = "login";
+let otpSent = false;
+
+const $ = (id) => document.getElementById(id);
+
+function setMsg(text, ok = false) {
+  const el = $("msg");
+  el.textContent = text;
+  el.className = ok ? "msg ok" : "msg";
+}
+
+function resetOtp() {
+  otpSent = false;
+  $("otpBox").hidden = true;
+  $("otpInput").value = "";
+  $("submitBtn").textContent = mode === "register" ? "Create Account & Send OTP" : "Send OTP";
+}
+
+function syncUI() {
+  const isAdmin = loginType === "admin";
+  $("tabStudent").setAttribute("aria-selected", String(!isAdmin));
+  $("tabAdmin").setAttribute("aria-selected", String(isAdmin));
+
+  if (isAdmin) {
+    mode = "login";
+    $("modeRegister").hidden = true;
+  } else {
+    $("modeRegister").hidden = false;
+  }
+
+  $("modeLogin").setAttribute("aria-pressed", String(mode === "login"));
+  $("modeRegister").setAttribute("aria-pressed", String(mode === "register"));
+  $("registerFields").hidden = mode !== "register" || isAdmin;
+  $("emailLabel").textContent = isAdmin ? "Admin Email Address" : "Student Email Address";
+  resetOtp();
+  setMsg("");
+}
+
+$("tabStudent").onclick = () => { loginType = "student"; syncUI(); };
+$("tabAdmin").onclick = () => { loginType = "admin"; syncUI(); };
+$("modeLogin").onclick = () => { mode = "login"; syncUI(); };
+$("modeRegister").onclick = () => { mode = "register"; syncUI(); };
+
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $("emailInput").value.trim().toLowerCase();
+  const otp = $("otpInput").value.trim();
+
+  if (!otpSent) {
+    const payload = { email, loginType, mode };
+    if (mode === "register") {
+      payload.name = $("nameInput").value.trim();
+      payload.phone = $("phoneInput").value.trim();
+      payload.role = $("roleInput").value;
     }
-
-    function setLoginType(type) {
-      currentLoginType = type;
-      if (type === "admin") {
-        btnAdmin.classList.add("active");
-        btnStudent.classList.remove("active");
-        emailLabel.textContent = "Admin Email Address";
-        emailInput.placeholder = "Enter Admin Email Address";
-      } else {
-        btnStudent.classList.add("active");
-        btnAdmin.classList.remove("active");
-        emailLabel.textContent = "Student Email Address";
-        emailInput.placeholder = "Enter Student Email Address";
-      }
-      showStatus("");
-    }
-
-    function resetToEmail() {
-      otpForm.classList.add("hidden");
-      emailForm.classList.remove("hidden");
-      otpInput.value = "";
-      showStatus("");
-    }
-
-    emailForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = emailInput.value.trim().toLowerCase();
-      if (!email) return showStatus("Please enter a valid email address.", true);
-
-      sendOtpBtn.disabled = true;
-      sendOtpBtn.textContent = "Sending OTP...";
-      showStatus("");
-
-      try {
-        const res = await fetch("/send-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, loginType: currentLoginType })
-        });
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok) {
-          showStatus(data.message || "Failed to send OTP.", true);
-          return;
-        }
-
-        verifiedEmail = email;
-        emailForm.classList.add("hidden");
-        otpForm.classList.remove("hidden");
-        otpInput.focus();
-        showStatus("OTP sent to your email. Please check your inbox.");
-      } catch (err) {
-        showStatus("Network error. Please try again.", true);
-      } finally {
-        sendOtpBtn.disabled = false;
-        sendOtpBtn.textContent = "Send OTP";
-      }
+    const res = await fetch("/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return setMsg(data.message || `Error ${res.status}`);
+    otpSent = true;
+    $("otpBox").hidden = false;
+    $("submitBtn").textContent = "Verify OTP";
+    setMsg(data.message || "OTP sent.", true);
+    return;
+  }
 
-    otpForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const otp = otpInput.value.trim();
-      if (otp.length !== 6) return showStatus("Please enter the 6-digit OTP.", true);
+  const res = await fetch("/verify-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, otp, loginType, mode })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.verified) {
+    return setMsg(data.message || `Error ${res.status}`);
+  }
 
-      verifyOtpBtn.disabled = true;
-      verifyOtpBtn.textContent = "Verifying...";
-      showStatus("");
+  sessionStorage.setItem("authToken", data.token);
+  sessionStorage.setItem("userRole", data.role);
+  sessionStorage.setItem("userEmail", data.email);
+  window.location.replace("/");
+};
 
-      try {
-        const res = await fetch("/verify-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: verifiedEmail,
-            otp,
-            loginType: currentLoginType
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok || !data.verified) {
-          showStatus(data.message || "Invalid OTP.", true);
-          return;
-        }
-
-        sessionStorage.setItem("authToken", data.token || "");
-        sessionStorage.setItem("userRole", data.role || "student");
-        sessionStorage.setItem("userEmail", data.email || verifiedEmail);
-
-        showStatus("Login successful! Redirecting...");
-        window.location.replace("/index.html");
-      } catch (err) {
-        showStatus("Network error. Please try again.", true);
-      } finally {
-        verifyOtpBtn.disabled = false;
-        verifyOtpBtn.textContent = "Verify & Login";
-      }
-    });
-  </script>
+syncUI();
+</script>
 </body>
 </html>
