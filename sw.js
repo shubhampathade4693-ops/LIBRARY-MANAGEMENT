@@ -1,7 +1,5 @@
-const CACHE_NAME = "library-pwa-v5";
+const CACHE_NAME = "library-pwa-v6";
 const ASSETS = [
-  "/login.html",
-  "/index.html",
   "/manifest.json",
   "/library.png"
 ];
@@ -25,28 +23,25 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  const url = new URL(req.url);
+  const url = new URL(event.request.url);
 
   if (
-    req.method !== "GET" ||
-    url.origin !== self.location.origin ||
+    event.request.method !== "GET" ||
     url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/send-otp") ||
-    url.pathname.startsWith("/verify-otp")
+    url.pathname === "/send-otp" ||
+    url.pathname === "/verify-otp"
   ) {
     return;
   }
 
+  if (url.pathname === "/" || url.pathname.endsWith(".html")) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.ok && res.type === "basic") {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });
