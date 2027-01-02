@@ -61,6 +61,10 @@ function isAdminEmail(email) {
   return ADMIN_EMAILS.includes(String(email || "").trim().toLowerCase());
 }
 
+function findMemberByEmail(email) {
+  return store.members.find((m) => String(m.email || "").toLowerCase() === email);
+}
+
 function getBearerToken(req) {
   const auth = req.headers.authorization || "";
   if (!auth.startsWith("Bearer ")) return "";
@@ -126,17 +130,23 @@ app.post("/send-otp", async (req, res) => {
     });
   }
 
-  if (mode === "register") {
+  const existingMember = findMemberByEmail(email);
+
+  if (loginType === "student" && mode === "register") {
     const name = String(req.body?.name || "").trim();
     const phone = String(req.body?.phone || "").trim();
-    const role = req.body?.role === "Teacher" ? "Teacher" : "Student";
     if (!name || !phone) {
       return res.status(400).json({ message: "Name and phone are required to create an account." });
     }
-    const exists = store.members.some((m) => String(m.email || "").toLowerCase() === email);
-    if (exists) {
+    if (existingMember) {
       return res.status(409).json({ message: "Account already exists. Please login with OTP." });
     }
+  }
+
+  if (loginType === "student" && mode === "login" && !existingMember) {
+    return res.status(404).json({
+      message: "Account not found. Please create an account first."
+    });
   }
 
   const otp = String(crypto.randomInt(100000, 999999));
@@ -178,6 +188,14 @@ app.post("/verify-otp", (req, res) => {
     });
   }
 
+  let member = findMemberByEmail(email);
+  if (loginType === "student" && mode === "login" && !member) {
+    return res.status(403).json({
+      verified: false,
+      message: "No student account found. Create an account before logging in."
+    });
+  }
+
   const key = `${mode}:${loginType}:${email}`;
   const record = otpStore.get(key);
 
@@ -192,22 +210,18 @@ app.post("/verify-otp", (req, res) => {
 
   otpStore.delete(key);
 
-  let member = store.members.find((m) => String(m.email || "").toLowerCase() === email);
-
-  if (mode === "register") {
-    if (!member) {
-      member = {
-        id: "U" + (++store.n.U),
-        name: record.profile.name || email.split("@")[0],
-        email,
-        phone: record.profile.phone || "-",
-        role: record.profile.role || "Student",
-        status: "Pending",
-        createdAt: Date.now()
-      };
-      store.members.push(member);
-      saveStore(store);
-    }
+  if (mode === "register" && !member) {
+    member = {
+      id: "U" + (++store.n.U),
+      name: record.profile.name || email.split("@")[0],
+      email,
+      phone: record.profile.phone || "-",
+      role: record.profile.role || "Student",
+      status: "Pending",
+      createdAt: Date.now()
+    };
+    store.members.push(member);
+    saveStore(store);
   }
 
   const assignedRole = loginType === "admin" ? "admin" : "student";
@@ -233,7 +247,7 @@ app.get("/api/me", requireAuth, (req, res) => {
     sessionStore.delete(req.token);
     return res.status(403).json({ message: "Admin access revoked." });
   }
-  const member = store.members.find((m) => String(m.email || "").toLowerCase() === email);
+  const member = findMemberByEmail(email);
   return res.json({
     email,
     role,
