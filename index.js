@@ -1,254 +1,171 @@
-const express = require("express");
-const cors = require("cors");
-require("dotenv").config();
-const crypto = require("crypto");
-const path = require("path");
+import express from "express";
+import crypto from "crypto";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
+const PORT = process.env.PORT || 3000;
 
-app.use(cors());
-app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
-app.use(express.static(__dirname));
-
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "login.html"));
-});
-
-const otpStore = new Map();
-const OTP_TTL_MS = 5 * 60 * 1000;
-
-const sessions = new Map();
+const BREVO_API_KEY = process.env.BREVO_API_KEY || "";
+const SENDER_EMAIL = process.env.SENDER_EMAIL || "shubhampathade4693@gmail.com";
+const SENDER_NAME = process.env.SENDER_NAME || "Library Management System";
+const OTP_TTL_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
-const ADMIN_EMAILS = new Set(
-  (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean)
-);
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "shubhampathade4693@gmail.com")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
 
-function resolveRole(email) {
-  const normalized = String(email || "").trim().toLowerCase();
-  return ADMIN_EMAILS.has(normalized) ? "admin" : "student";
+const otpStore = new Map();
+const sessionStore = new Map();
+
+app.use(express.json());
+app.use(express.static(__dirname));
+
+function isAdminEmail(email) {
+  return ADMIN_EMAILS.includes(String(email || "").trim().toLowerCase());
 }
 
-// Temporary in-memory store (move to Render Disk or a database for persistence)
-const books = [];
-const students = new Map(); // email -> { email, name, mobile, mobileLinkedViaEmail, role, createdAt }
-
-function normalizeIndianMobile(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  const ten = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-  return /^[6-9]\d{9}$/.test(ten) ? `+91${ten}` : null;
-}
-
-async function sendOtpViaBrevo(toEmail, otp, subjectSuffix = "Login OTP") {
-  const apiKey = (process.env.BREVO_API_KEY || "").trim();
-  const senderEmail = (process.env.MAIL_FROM || "").trim();
-  const senderName = (process.env.MAIL_FROM_NAME || "Library Management System").trim();
-
-  if (!apiKey || !senderEmail) {
-    throw new Error("BREVO_API_KEY or MAIL_FROM is not configured.");
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-
-  try {
-    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: {
-        accept: "application/json",
-        "api-key": apiKey,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        sender: {
-          name: senderName,
-          email: senderEmail
-        },
-        to: [{ email: toEmail }],
-        subject: `Library Management System - ${subjectSuffix}`,
-        textContent: `Your 6-digit OTP is: ${otp} (Valid for 5 minutes.)`
-      }),
-      signal: controller.signal
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(`Brevo API ${response.status}: ${JSON.stringify(data)}`);
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
+function getBearerToken(req) {
+  const auth = req.headers.authorization || "";
+  if (!auth.startsWith("Bearer ")) return "";
+  return auth.slice(7).trim();
 }
 
 function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  const session = sessions.get(token);
-
-  if (!session || Date.now() > session.expiresAt) {
-    sessions.delete(token);
-    return res.status(401).json({ message: "Authentication is required." });
+  const token = getBearerToken(req);
+  const session = sessionStore.get(token);
+  if (!session || session.expiresAt < Date.now()) {
+    if (token) sessionStore.delete(token);
+    return res.status(401).json({ message: "Unauthorized" });
   }
-
-  req.user = session;
-  req.authToken = token;
+  req.session = session;
+  req.token = token;
   next();
 }
 
-function requireAdmin(req, res, next) {
-  if (req.user?.role !== "admin") {
-    return res.status(403).json({ message: "Admin access only." });
+async function sendOtpViaBrevo(email, otp, loginType) {
+  if (!BREVO_API_KEY) {
+    throw new Error("BREVO_API_KEY is not configured.");
   }
-  next();
+
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "api-key": BREVO_API_KEY
+    },
+    body: JSON.stringify({
+      sender: { email: SENDER_EMAIL, name: SENDER_NAME },
+      to: [{ email }],
+      subject: `Your ${loginType.toUpperCase()} Login OTP - Library Management System`,
+      htmlContent: `<p>Your OTP for <strong>${loginType}</strong> login is: <strong>${otp}</strong></p><p>This OTP is valid for 10 minutes.</p>`
+    })
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(errText || "Brevo email send failed.");
+  }
 }
 
 app.post("/send-otp", async (req, res) => {
-  const email = (req.body?.email || "").trim().toLowerCase();
-  if (!email) {
-    return res.status(400).json({ message: "Email is required." });
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const loginType = req.body?.loginType === "admin" ? "admin" : "student";
+
+  if (!email || !email.includes("@")) {
+    return res.status(400).json({ message: "Please enter a valid email address." });
   }
 
-  const otp = String(crypto.randomInt(100000, 1000000));
-  otpStore.set(email, {
+  if (loginType === "admin" && !isAdminEmail(email)) {
+    return res.status(403).json({
+      message: "Access denied: This email is not authorized for Admin login. Switch to Student."
+    });
+  }
+
+  const otp = String(crypto.randomInt(100000, 999999));
+  otpStore.set(`${loginType}:${email}`, {
     otp,
+    loginType,
     expiresAt: Date.now() + OTP_TTL_MS
   });
 
   try {
-    await sendOtpViaBrevo(email, otp, "Login OTP");
-    return res.json({ message: "OTP sent to your email." });
+    await sendOtpViaBrevo(email, otp, loginType);
+    return res.json({ message: "OTP sent successfully." });
   } catch (err) {
-    console.error("Send OTP error:", err);
-    return res.status(500).json({ message: "Failed to send OTP." });
+    return res.status(500).json({ message: err.message || "Failed to send OTP." });
   }
 });
 
 app.post("/verify-otp", (req, res) => {
-  const email = (req.body?.email || "").trim().toLowerCase();
+  const email = String(req.body?.email || "").trim().toLowerCase();
   const otp = String(req.body?.otp || "").trim();
+  const loginType = req.body?.loginType === "admin" ? "admin" : "student";
 
-  const record = otpStore.get(email);
-  if (!record) {
-    return res.status(400).json({ verified: false, message: "OTP not found; please request a new one." });
+  if (!email || !otp) {
+    return res.status(400).json({ verified: false, message: "Email and OTP are required." });
   }
 
-  if (Date.now() > record.expiresAt) {
-    otpStore.delete(email);
-    return res.status(400).json({ verified: false, message: "OTP has expired." });
+  if (loginType === "admin" && !isAdminEmail(email)) {
+    return res.status(403).json({
+      verified: false,
+      message: "Access denied: Admin login is restricted to authorized admin email."
+    });
+  }
+
+  const key = `${loginType}:${email}`;
+  const record = otpStore.get(key);
+
+  if (!record || record.expiresAt < Date.now()) {
+    otpStore.delete(key);
+    return res.status(400).json({ verified: false, message: "OTP expired or not found." });
   }
 
   if (record.otp !== otp) {
     return res.status(400).json({ verified: false, message: "Invalid OTP." });
   }
 
-  otpStore.delete(email);
+  otpStore.delete(key);
 
-  // Role is always derived server-side from ADMIN_EMAILS, never from req.body
-  const role = resolveRole(email);
-  const token = crypto.randomBytes(24).toString("hex");
-
-  sessions.set(token, {
+  const assignedRole = loginType === "admin" ? "admin" : "student";
+  const token = crypto.randomBytes(32).toString("hex");
+  sessionStore.set(token, {
     email,
-    role,
+    role: assignedRole,
     expiresAt: Date.now() + SESSION_TTL_MS
   });
 
-  if (!students.has(email)) {
-    students.set(email, {
-      email,
-      name: email.split("@")[0],
-      mobile: null,
-      mobileLinkedViaEmail: false,
-      role,
-      createdAt: new Date().toISOString()
-    });
-  } else {
-    students.get(email).role = role;
-  }
-
   return res.json({
     verified: true,
-    message: "OTP verified successfully!",
     token,
-    email,
-    role
+    role: assignedRole,
+    email
   });
 });
 
-// Verify the active session token and return the server-derived role
 app.get("/api/me", requireAuth, (req, res) => {
-  return res.json({
-    email: req.user.email,
-    role: req.user.role
-  });
+  const { email, role } = req.session;
+  if (role === "admin" && !isAdminEmail(email)) {
+    sessionStore.delete(req.token);
+    return res.status(403).json({ message: "Admin access revoked." });
+  }
+  return res.json({ email, role });
 });
 
-// Revoke the active session token on logout
 app.post("/api/logout", requireAuth, (req, res) => {
-  if (req.authToken) {
-    sessions.delete(req.authToken);
-  }
-  return res.json({ message: "Logged out successfully." });
+  sessionStore.delete(req.token);
+  return res.json({ ok: true });
 });
 
-// Both Admin and Student can view books and available copies
-app.get("/api/books", requireAuth, (req, res) => {
-  return res.json({
-    role: req.user.role,
-    books
-  });
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// Only Admin can add new books
-app.post("/api/books", requireAuth, requireAdmin, (req, res) => {
-  const title = String(req.body?.title || "").trim();
-  const copies = Number(req.body?.copies ?? 1);
-
-  if (!title || !Number.isFinite(copies) || copies < 0) {
-    return res.status(400).json({ message: "Please provide a book title and a valid copy count." });
-  }
-
-  const book = {
-    id: crypto.randomUUID(),
-    title,
-    totalCopies: copies,
-    availableCopies: copies
-  };
-  books.push(book);
-  return res.status(201).json({ book });
-});
-
-// Only Admin can view the student list
-app.get("/api/students", requireAuth, requireAdmin, (req, res) => {
-  return res.json({ students: Array.from(students.values()) });
-});
-
-// Link a mobile number for contact after email login (no SMS OTP)
-app.post("/api/profile/mobile", requireAuth, (req, res) => {
-  const normalized = normalizeIndianMobile(req.body?.mobile);
-  if (!normalized) {
-    return res.status(400).json({ message: "Please enter a valid 10-digit mobile number." });
-  }
-
-  const current = students.get(req.user.email) || {
-    email: req.user.email,
-    name: req.user.email.split("@")[0],
-    role: req.user.role,
-    createdAt: new Date().toISOString()
-  };
-
-  current.mobile = normalized;
-  current.mobileLinkedViaEmail = true;
-  students.set(req.user.email, current);
-
-  return res.json({ message: "Mobile number saved for contact.", mobile: normalized });
-});
-
-const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
